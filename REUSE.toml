@@ -1,0 +1,31 @@
+version = 1
+
+[[annotations]]
+path = ["gradle/wrapper/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "2015 the original authors"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = [
+  "app/src/main/ic_app_icon-playstore.png",
+  "app/src/main/res/mipmap-*/*.png",
+  "osfans_alipay.png",
+  "app/licenses/libraries/*.json",
+  "app/schemas/**/*.json",
+  "codegen/src/main/resources/META-INF/services/**",
+  "doc/trime-schema.json",
+  "AUTHORS",
+  "CHANGELOG.md",
+  ".git-blame-ignore-revs",
+  "patches/lua.patch",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2015 - 2026 Rime community"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = ["**/*.txt"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2015 - 2026 Rime community"
+SPDX-License-Identifier = "GPL-3.0-or-later"
