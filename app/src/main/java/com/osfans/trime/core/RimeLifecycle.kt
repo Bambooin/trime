@@ -1,7 +1,6 @@
-/*
- * SPDX-FileCopyrightText: 2015 - 2026 Rime community
- * SPDX-License-Identifier: GPL-3.0-or-later
- */
+// SPDX-FileCopyrightText: 2015 - 2026 Rime community
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 // Adapted from [fcitx5-android@FcitxLifecycle.kt](https://github.com/fcitx5-android/fcitx5-android/blob/1c66257ad4c4cdc2852793940aec498e51f5e46f/app/src/main/java/org/fcitx/fcitx5/android/core/FcitxLifecycle.kt)
 package com.osfans.trime.core

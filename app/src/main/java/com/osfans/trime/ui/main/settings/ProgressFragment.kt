@@ -1,7 +1,6 @@
-/*
- * SPDX-License-Identifier: LGPL-2.1-or-later
- * SPDX-FileCopyrightText: Copyright 2021-2023 Fcitx5 for Android Contributors
- */
+// SPDX-FileCopyrightText: Copyright 2021-2023 Fcitx5 for Android Contributors
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
 package com.osfans.trime.ui.main.settings
 
 import android.os.Bundle

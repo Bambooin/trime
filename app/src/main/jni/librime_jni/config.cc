@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2015 - 2026 Rime community
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include <rime_api.h>
 
 #include <vector>

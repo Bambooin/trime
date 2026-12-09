@@ -1,7 +1,6 @@
-/*
- * SPDX-FileCopyrightText: 2015 - 2026 Rime community
- * SPDX-License-Identifier: GPL-3.0-or-later
- */
+// SPDX-FileCopyrightText: 2015 - 2026 Rime community
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
 import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import com.android.build.gradle.internal.tasks.CompileArtProfileTask
 import com.android.build.gradle.internal.tasks.ExpandArtProfileWildcardsTask
