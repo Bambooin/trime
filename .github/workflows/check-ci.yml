@@ -47,3 +47,12 @@ jobs:
 
       - name: Run unit tests and lint
         run: make check
+
+  reuse:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Fetch source code
+        uses: actions/checkout@v7
+
+      - name: Check REUSE compliance
+        uses: fsfe/reuse-action@v6
