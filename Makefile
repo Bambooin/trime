@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2015 - 2024 Rime community
+# SPDX-FileCopyrightText: 2015 - 2026 Rime community
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -16,7 +16,7 @@ endif
 
 
 .PHONY: all clean build debug check spotlessCheck spotlessApply clang-format-lint clang-format style-lint \
-style-apply patch-apply release install translate ndk android cmake-version
+style-apply patch-apply release install translate ndk android cmake-version reuse-apply reuse-lint cliff cmake-format
 
 all: release
 
@@ -24,7 +24,7 @@ clean:
 	rm -rf build app/build app/.cxx/
 	$(GRADLEW) clean
 
-build: style-lint
+build: spotlessCheck clang-format-lint
 	$(GRADLEW) build
 
 # Run unit tests and lint
@@ -52,7 +52,10 @@ clang-format:
 
 style-lint: spotlessCheck clang-format-lint
 
-style-apply: spotlessApply clang-format
+style-apply:
+	$(MAKE) spotlessApply
+	$(MAKE) clang-format
+	$(MAKE) reuse-apply
 
 patch-apply:
 	-git apply --directory=$(jniDir)/librime-lua-deps patches/lua.patch
@@ -60,17 +63,17 @@ patch-apply:
 debug: patch-apply
 	$(GRADLEW) :app:assembleDebug
 
-# add SPDX license header
-reuse:
-	pipx run reuse annotate \
-	 --recursive --skip-unrecognised \
-	 --merge-copyrights \
-	 --copyright="Rime community" \
+# add SPDX license headers to files not covered by REUSE.toml
+reuse-apply:
+	uvx reuse --root "$(CURDIR)" annotate \
+	 --recursive --skip-existing --skip-global --skip-unrecognised \
+	 --copyright="2015 - $(shell date +%Y) Rime community" \
 	 --license="GPL-3.0-or-later" .
-	# remove binary file
-	find . -type f -name "*.license" -delete
-	# checkout ignore file
-	git checkout gradlew gradlew.bat gradle/* CHANGELOG.md
+	git clean -fX -- '*.license'
+	$(MAKE) reuse-lint
+
+reuse-lint:
+	uvx reuse --root "$(CURDIR)" lint
 
 # generate changlog
 cliff:
