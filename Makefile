@@ -16,7 +16,7 @@ endif
 
 
 .PHONY: all clean build debug check spotlessCheck spotlessApply clang-format-lint clang-format style-lint \
-style-apply patch-apply release install translate ndk android cmake-version reuse-apply reuse-lint cliff cmake-format
+style-apply patch-apply release install translate cmake-version reuse-apply reuse-lint cliff cmake-format
 
 all: release
 
@@ -92,15 +92,3 @@ $(TRANSLATE): $(resDir)/values-zh-rTW/strings.xml
 	@opencc -c tw2sp -i $< -o $@
 
 translate: $(TRANSLATE)
-
-ndk:
-	(cd $(mainDir); ndk-build)
-
-android:
-	cmake -Bbuild-$@ -H$(jniDir)\
-		-DCMAKE_SYSTEM_NAME=Android \
-		-DCMAKE_ANDROID_STL_TYPE=c++_static \
-		-DCMAKE_SYSTEM_VERSION=14 \
-		-DCMAKE_ANDROID_NDK_TOOLCHAIN_VERSION=clang \
-		-DCMAKE_ANDROID_ARCH_ABI=armeabi
-	${MAKE} -C build-$@ rime_jni
