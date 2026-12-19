@@ -46,6 +46,8 @@
     <string name="deploy_progress">Deploying…</string>
     <string name="other_ime">Other IMEs</string>
     <string name="ui_mode">UI mode</string>
+    <string name="dynamic_color">Dynamic color</string>
+    <string name="dynamic_color_summary">Use wallpaper-based colors on Android 12 and later</string>
     <string name="advanced">Advanced</string>
     <string name="user_data_dir">User data folder</string>
     <string name="periodic_background_sync">Periodic background sync</string>

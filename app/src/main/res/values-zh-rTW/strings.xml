@@ -46,6 +46,8 @@
     <string name="deploy_progress">正在部署…</string>
     <string name="other_ime">其他輸入法</string>
     <string name="ui_mode">使用者介面模式</string>
+    <string name="dynamic_color">動態取色</string>
+    <string name="dynamic_color_summary">在 Android 12 以上使用桌布配色</string>
     <string name="advanced">進階</string>
     <string name="user_data_dir">使用者資料夾</string>
     <string name="periodic_background_sync">背景定時同步</string>
