@@ -46,6 +46,8 @@
     <string name="ui_mode">用户界面模式</string>
     <string name="dynamic_color">动态取色</string>
     <string name="dynamic_color_summary">在 Android 12 及以上使用壁纸配色</string>
+    <string name="value_out_of_range">请输入 %1$d 到 %2$d 之间的值</string>
+    <string name="sync_interval_minimum">至少为 15 分钟</string>
     <string name="advanced">高级</string>
     <string name="user_data_dir">用户数据文件夹</string>
     <string name="periodic_background_sync">后台定时同步</string>

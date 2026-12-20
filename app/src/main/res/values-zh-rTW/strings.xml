@@ -48,6 +48,8 @@
     <string name="ui_mode">使用者介面模式</string>
     <string name="dynamic_color">動態取色</string>
     <string name="dynamic_color_summary">在 Android 12 以上使用桌布配色</string>
+    <string name="value_out_of_range">請輸入 %1$d 到 %2$d 之間的值</string>
+    <string name="sync_interval_minimum">至少為 15 分鐘</string>
     <string name="advanced">進階</string>
     <string name="user_data_dir">使用者資料夾</string>
     <string name="periodic_background_sync">背景定時同步</string>
