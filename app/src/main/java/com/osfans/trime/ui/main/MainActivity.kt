@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2015 - 2025 Rime community
+ * SPDX-FileCopyrightText: 2015 - 2026 Rime community
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
@@ -7,26 +7,52 @@ package com.osfans.trime.ui.main
 
 import android.content.Intent
 import android.os.Bundle
-import android.view.Menu
-import android.view.ViewGroup
-import androidx.activity.addCallback
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.appcompat.graphics.drawable.DrawerArrowDrawable
-import androidx.core.content.ContextCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsAnimationCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.forEach
-import androidx.core.view.isVisible
-import androidx.core.view.updateLayoutParams
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.navigation.NavController
+import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.fragment.NavHostFragment
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
 import com.hjq.permissions.XXPermissions
 import com.hjq.permissions.permission.PermissionLists
 import com.osfans.trime.BuildConfig
@@ -36,13 +62,24 @@ import com.osfans.trime.crashreport.CrashReport
 import com.osfans.trime.daemon.launchOnReady
 import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.data.soundeffect.SoundEffectManager
-import com.osfans.trime.databinding.ActivityMainBinding
+import com.osfans.trime.ui.screens.AboutScreen
+import com.osfans.trime.ui.screens.DeveloperScreen
+import com.osfans.trime.ui.screens.LicenseScreen
+import com.osfans.trime.ui.screens.SchemaListScreen
+import com.osfans.trime.ui.screens.ThemeDiagnosticsScreen
+import com.osfans.trime.ui.screens.UserDictionaryScreen
+import com.osfans.trime.ui.settings.AdvancedSettingsScreen
+import com.osfans.trime.ui.settings.CandidatesSettingsScreen
+import com.osfans.trime.ui.settings.ClipboardSettingsScreen
+import com.osfans.trime.ui.settings.GeneralSettingsScreen
+import com.osfans.trime.ui.settings.KeyboardSettingsScreen
+import com.osfans.trime.ui.settings.ProfileSettingsScreen
+import com.osfans.trime.ui.settings.ThemeSettingsScreen
 import com.osfans.trime.ui.setup.SetupActivity
-import com.osfans.trime.util.item
+import com.osfans.trime.ui.theme.TrimeTheme
 import com.osfans.trime.util.parcelable
 import com.osfans.trime.util.startActivity
 import com.osfans.trime.worker.BackgroundSyncWork
-import splitties.views.topPadding
 import timber.log.Timber
 
 class MainActivity : AppCompatActivity() {
@@ -50,8 +87,11 @@ class MainActivity : AppCompatActivity() {
 
     private val uiMode by AppPrefs.defaultInstance().advanced.uiMode
 
-    private lateinit var navController: NavController
-    private var testInputPanel: TestInputPanel? = null
+    private var navController: NavController? = null
+    private var pendingRoute: NavigationRoute? = null
+
+    private val testInputOpen = mutableStateOf(false)
+    private val showNotificationPermissionDialog = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val uiMode =
@@ -77,85 +117,34 @@ class MainActivity : AppCompatActivity() {
             return
         }
         enableEdgeToEdge()
-        val binding = ActivityMainBinding.inflate(layoutInflater)
-        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, windowInsets ->
-            val systemBars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
-            val ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime())
-            binding.root.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                leftMargin = systemBars.left
-                rightMargin = systemBars.right
-                bottomMargin = maxOf(systemBars.bottom, ime.bottom)
-            }
-            binding.mainToolbar.root.topPadding = systemBars.top
-            windowInsets
-        }
-        ViewCompat.setWindowInsetsAnimationCallback(
-            binding.root,
-            object : WindowInsetsAnimationCompat.Callback(DISPATCH_MODE_STOP) {
-                override fun onProgress(
-                    insets: WindowInsetsCompat,
-                    runningAnimations: List<WindowInsetsAnimationCompat?>,
-                ): WindowInsetsCompat {
-                    val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-                    val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
-                    binding.root.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                        bottomMargin = maxOf(systemBars.bottom, ime.bottom)
-                    }
-                    return insets
+        setContent {
+            TrimeTheme {
+                MainAppContent(
+                    viewModel = viewModel,
+                    testInputOpen = testInputOpen,
+                    onNavControllerReady = { controller ->
+                        navController = controller
+                        pendingRoute?.let { route ->
+                            pendingRoute = null
+                            navigateToRoute(controller, route)
+                        }
+                    },
+                    onMoveTaskToBack = { moveTaskToBack(false) },
+                )
+                if (showNotificationPermissionDialog.value) {
+                    NotificationPermissionDialog(
+                        onDismiss = { showNotificationPermissionDialog.value = false },
+                        onConfirm = {
+                            showNotificationPermissionDialog.value = false
+                            XXPermissions
+                                .with(this)
+                                .permission(PermissionLists.getPostNotificationsPermission())
+                                .request(null)
+                        },
+                    )
                 }
-            },
-        )
-        WindowCompat
-            .getInsetsController(window, window.decorView)
-            .isAppearanceLightStatusBars = false
-
-        setContentView(binding.root)
-        // always show toolbar back arrow icon
-        binding.mainToolbar.toolbar.navigationIcon =
-            DrawerArrowDrawable(this).apply {
-                progress = 1f
-                color = ContextCompat.getColor(this@MainActivity, R.color.toolbarForegroundColor)
-            }
-        // show menu icon and other action icons on toolbar
-        // don't use `setSupportActionBar(binding.toolbar)` here,
-        // because navController would change toolbar title, we need to control it by ourselves
-        setupToolbarMenu(binding.mainToolbar.toolbar.menu)
-        navController = binding.navHostFragment.getFragment<NavHostFragment>().navController
-        navController.graph = NavigationRoute.createGraph(navController)
-        binding.mainToolbar.toolbar.setNavigationOnClickListener {
-            // prevent navigate up when child fragment has enabled `OnBackPressedCallback`
-            if (onBackPressedDispatcher.hasEnabledCallbacks()) {
-                onBackPressedDispatcher.onBackPressed()
-                return@setNavigationOnClickListener
-            }
-            // "minimize" the activity if we can't go back
-            if (!navController.navigateUp() && !onSupportNavigateUp()) {
-                moveTaskToBack(false).let { }
             }
         }
-        onBackPressedDispatcher.addCallback {
-            if (binding.testInputPanel.isVisible) {
-                binding.testInputPanel.dismiss()
-            } else {
-                isEnabled = false
-                onBackPressedDispatcher.onBackPressed()
-            }
-        }
-        testInputPanel = binding.testInputPanel
-        viewModel.toolbarTitle.observe(this) {
-            binding.mainToolbar.toolbar.title = it
-        }
-        navController.addOnDestinationChangedListener { _, dest, _ ->
-            dest.label?.let { viewModel.setToolbarTitle(it.toString()) }
-            binding.mainToolbar.toolbar.subtitle =
-                if (dest.hasRoute<NavigationRoute.Main>()) {
-                    getString(R.string.trime_app_slogan)
-                } else {
-                    ""
-                }
-        }
-
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
         processIntent(intent)
         checkNotificationPermission()
     }
@@ -174,50 +163,22 @@ class MainActivity : AppCompatActivity() {
 
             Intent.ACTION_RUN -> {
                 val route = intent.parcelable<NavigationRoute>(EXTRA_SETTINGS_ROUTE) ?: return
-                navController.popBackStack(NavigationRoute.Main, false)
-                navController.navigate(route)
+                val controller = navController
+                if (controller == null) {
+                    pendingRoute = route
+                } else {
+                    navigateToRoute(controller, route)
+                }
             }
         }
     }
 
-    private fun setupToolbarMenu(menu: Menu) {
-        val optionMenuItems = listOf(
-            menu.item(R.string.deploy, R.drawable.ic_baseline_refresh_reversed_24, showAsAction = true) {
-                viewModel.rime.launchOnReady { it.deploy() }
-            },
-            menu.item(R.string.test_input, R.drawable.ic_baseline_keyboard_24, showAsAction = true) {
-                testInputPanel?.show(window)
-            },
-            menu.item(R.string.developer) {
-                navController.navigate(NavigationRoute.Developer)
-            },
-            menu.item(R.string.about) {
-                navController.navigate(NavigationRoute.About)
-            },
-        )
-        optionMenuItems.forEach { item ->
-            viewModel.topOptionsMenu.observe(this) { enabled ->
-                item.isVisible = enabled
-            }
-        }
-        menu.item(R.string.edit, R.drawable.ic_baseline_edit_24, showAsAction = true) {
-            viewModel.toolbarEditButtonOnClickListener.value?.invoke()
-        }.apply {
-            viewModel.toolbarEditButtonVisible.observe(this@MainActivity) {
-                isVisible = it
-            }
-        }
-        menu.item(R.string.delete, R.drawable.ic_baseline_delete_24, showAsAction = true) {
-            viewModel.toolbarDeleteButtonOnClickListener.value?.invoke()
-        }.apply {
-            viewModel.toolbarDeleteButtonOnClickListener.observe(this@MainActivity) {
-                isVisible = it != null
-            }
-        }
-        menu.forEach { item ->
-            // show menu item on demand
-            item.isVisible = false
-        }
+    private fun navigateToRoute(
+        controller: NavController,
+        route: NavigationRoute,
+    ) {
+        controller.popBackStack(NavigationRoute.Main, false)
+        controller.navigate(route)
     }
 
     override fun onPause() {
@@ -237,31 +198,13 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
-        testInputPanel?.dismiss()
-    }
-
-    override fun onDestroy() {
-        testInputPanel = null
-        super.onDestroy()
+        testInputOpen.value = false
     }
 
     private fun checkNotificationPermission() {
         val permission = PermissionLists.getPostNotificationsPermission()
-        if (XXPermissions.isGrantedPermission(this, permission)) {
-            return
-        } else {
-            AlertDialog
-                .Builder(this)
-                .setIconAttribute(android.R.attr.alertDialogIcon)
-                .setTitle(R.string.notification_permission_title)
-                .setMessage(R.string.notification_permission_message)
-                .setPositiveButton(R.string.grant_permission) { _, _ ->
-                    XXPermissions
-                        .with(this)
-                        .permission(permission)
-                        .request(null)
-                }.setNegativeButton(android.R.string.cancel, null)
-                .show()
+        if (!XXPermissions.isGrantedPermission(this, permission)) {
+            showNotificationPermissionDialog.value = true
         }
     }
 
@@ -269,3 +212,316 @@ class MainActivity : AppCompatActivity() {
         const val EXTRA_SETTINGS_ROUTE = "${BuildConfig.APPLICATION_ID}.EXTRA_SETTINGS_ROUTE"
     }
 }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MainAppContent(
+    viewModel: MainViewModel,
+    testInputOpen: androidx.compose.runtime.MutableState<Boolean>,
+    onNavControllerReady: (NavController) -> Unit,
+    onMoveTaskToBack: () -> Unit,
+) {
+    val navController = rememberNavController()
+    LaunchedEffect(navController) {
+        onNavControllerReady(navController)
+    }
+
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val destination = backStackEntry?.destination
+    val title = navigationTitle(destination)
+    val subtitle =
+        if (destination?.hasRoute<NavigationRoute.Main>() == true) {
+            stringResource(R.string.trime_app_slogan)
+        } else {
+            ""
+        }
+
+    val topOptionsMenu by viewModel.topOptionsMenu.collectAsState()
+    val editButtonVisible by viewModel.toolbarEditButtonVisible.collectAsState()
+    val editButtonListener by viewModel.toolbarEditButtonOnClickListener.collectAsState()
+    val deleteButtonListener by viewModel.toolbarDeleteButtonOnClickListener.collectAsState()
+    val backPressedDispatcher =
+        LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+
+    LaunchedEffect(destination, title) {
+        viewModel.setToolbarTitle(title)
+        if (destination?.hasRoute<NavigationRoute.Main>() == true) {
+            viewModel.enableTopOptionsMenu()
+        } else {
+            viewModel.disableTopOptionsMenu()
+        }
+    }
+
+    var overflowExpanded by remember { mutableStateOf(false) }
+    var testInputOption by rememberSaveable { mutableIntStateOf(0) }
+
+    val navigateBack = {
+        when {
+            testInputOpen.value -> testInputOpen.value = false
+
+            destination?.hasRoute<NavigationRoute.Main>() == true -> onMoveTaskToBack()
+
+            backPressedDispatcher?.hasEnabledCallbacks() == true -> {
+                backPressedDispatcher.onBackPressed()
+            }
+
+            else -> {
+                if (!navController.navigateUp()) onMoveTaskToBack()
+            }
+        }
+    }
+
+    Box(
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.ime),
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.titleLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (subtitle.isNotBlank()) {
+                                Text(
+                                    text = subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = navigateBack) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_sym_arrow_back_24),
+                                contentDescription = null,
+                            )
+                        }
+                    },
+                    actions = {
+                        if (topOptionsMenu) {
+                            IconButton(
+                                onClick = {
+                                    viewModel.rime.launchOnReady { it.deploy() }
+                                },
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_sym_refresh_24),
+                                    contentDescription = stringResource(R.string.deploy),
+                                )
+                            }
+                            IconButton(
+                                onClick = { testInputOpen.value = true },
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_sym_keyboard_24),
+                                    contentDescription = stringResource(R.string.test_input),
+                                )
+                            }
+                            Box {
+                                IconButton(onClick = { overflowExpanded = true }) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_sym_more_vert_24),
+                                        contentDescription = null,
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = overflowExpanded,
+                                    onDismissRequest = { overflowExpanded = false },
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.developer)) },
+                                        onClick = {
+                                            overflowExpanded = false
+                                            navController.navigate(NavigationRoute.Developer)
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.about)) },
+                                        onClick = {
+                                            overflowExpanded = false
+                                            navController.navigate(NavigationRoute.About)
+                                        },
+                                    )
+                                }
+                            }
+                        } else {
+                            if (editButtonVisible) {
+                                IconButton(
+                                    onClick = { editButtonListener?.invoke() },
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_sym_edit_24),
+                                        contentDescription = stringResource(R.string.edit),
+                                    )
+                                }
+                            }
+                            if (deleteButtonListener != null) {
+                                IconButton(
+                                    onClick = { deleteButtonListener?.invoke() },
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_sym_delete_24),
+                                        contentDescription = stringResource(R.string.delete),
+                                    )
+                                }
+                            }
+                        }
+                    },
+                )
+            },
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            ) {
+                NavHost(
+                    navController = navController,
+                    startDestination = NavigationRoute.Main,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    composable<NavigationRoute.Main> {
+                        MainScreen(
+                            onNavigate = { navController.navigate(it) },
+                        )
+                    }
+                    composable<NavigationRoute.SchemaList> {
+                        SchemaListScreen(viewModel = viewModel)
+                    }
+                    composable<NavigationRoute.UserDict> {
+                        UserDictionaryScreen()
+                    }
+                    composable<NavigationRoute.Profile> {
+                        ProfileSettingsScreen(viewModel = viewModel)
+                    }
+                    composable<NavigationRoute.General> {
+                        GeneralSettingsScreen()
+                    }
+                    composable<NavigationRoute.VirtualKeyboard> {
+                        KeyboardSettingsScreen()
+                    }
+                    composable<NavigationRoute.CandidatesWindow> {
+                        CandidatesSettingsScreen()
+                    }
+                    composable<NavigationRoute.Theme> {
+                        ThemeSettingsScreen(
+                            onOpenDiagnostics = {
+                                navController.navigate(NavigationRoute.ThemeDiagnostics)
+                            },
+                        )
+                    }
+                    composable<NavigationRoute.ThemeDiagnostics> {
+                        ThemeDiagnosticsScreen()
+                    }
+                    composable<NavigationRoute.Clipboard> {
+                        ClipboardSettingsScreen()
+                    }
+                    composable<NavigationRoute.Advanced> {
+                        AdvancedSettingsScreen()
+                    }
+                    composable<NavigationRoute.Developer> {
+                        DeveloperScreen()
+                    }
+                    composable<NavigationRoute.About> {
+                        AboutScreen(
+                            onOpenLicense = {
+                                navController.navigate(NavigationRoute.License)
+                            },
+                        )
+                    }
+                    composable<NavigationRoute.License> {
+                        LicenseScreen()
+                    }
+                }
+
+                if (testInputOpen.value) {
+                    TestInputPanel(
+                        selectedOption = testInputOption,
+                        onSelectOption = { testInputOption = it },
+                        onDismiss = { testInputOpen.value = false },
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotificationPermissionDialog(
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.notification_permission_title)) },
+        text = { Text(stringResource(R.string.notification_permission_message)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(stringResource(R.string.grant_permission))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(android.R.string.cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun navigationTitle(destination: NavDestination?): String =
+    when {
+        destination?.hasRoute<NavigationRoute.Main>() == true ->
+            stringResource(R.string.trime_app_name)
+
+        destination?.hasRoute<NavigationRoute.SchemaList>() == true ->
+            stringResource(R.string.schemata)
+
+        destination?.hasRoute<NavigationRoute.UserDict>() == true ->
+            stringResource(R.string.user_dictionary)
+
+        destination?.hasRoute<NavigationRoute.Profile>() == true ->
+            stringResource(R.string.profile)
+
+        destination?.hasRoute<NavigationRoute.General>() == true ->
+            stringResource(R.string.general)
+
+        destination?.hasRoute<NavigationRoute.VirtualKeyboard>() == true ->
+            stringResource(R.string.virtual_keyboard)
+
+        destination?.hasRoute<NavigationRoute.CandidatesWindow>() == true ->
+            stringResource(R.string.candidates_window)
+
+        destination?.hasRoute<NavigationRoute.Theme>() == true ->
+            stringResource(R.string.theme)
+
+        destination?.hasRoute<NavigationRoute.ThemeDiagnostics>() == true ->
+            stringResource(R.string.theme_diagnostics)
+
+        destination?.hasRoute<NavigationRoute.Clipboard>() == true ->
+            stringResource(R.string.clipboard)
+
+        destination?.hasRoute<NavigationRoute.Advanced>() == true ->
+            stringResource(R.string.advanced)
+
+        destination?.hasRoute<NavigationRoute.Developer>() == true ->
+            stringResource(R.string.developer)
+
+        destination?.hasRoute<NavigationRoute.About>() == true ->
+            stringResource(R.string.about)
+
+        destination?.hasRoute<NavigationRoute.License>() == true ->
+            stringResource(R.string.license)
+
+        else -> ""
+    }
