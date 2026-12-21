@@ -6,7 +6,7 @@
 package com.osfans.trime.ui.setup
 
 import android.content.Context
-import androidx.fragment.app.FragmentActivity
+import androidx.activity.ComponentActivity
 import com.osfans.trime.R
 import com.osfans.trime.core.data.UserDataManager
 import com.osfans.trime.util.InputMethodUtils
@@ -25,13 +25,13 @@ enum class SetupPage {
         },
     )
 
-    fun getHintText(context: Context) = context.getText(
-        when (this) {
-            Mode -> R.string.setup__select_data_path_hint
-            Enable -> R.string.setup__enable_ime_hint
-            Select -> R.string.setup__select_ime_hint
-        },
-    )
+    fun getHintTextRes() = when (this) {
+        Mode -> R.string.setup__select_data_path_hint
+        Enable -> R.string.setup__enable_ime_hint
+        Select -> R.string.setup__select_ime_hint
+    }
+
+    fun getHintText(context: Context) = context.getText(getHintTextRes())
 
     fun getButtonText(context: Context) = context.getText(
         when (this) {
@@ -41,7 +41,7 @@ enum class SetupPage {
         },
     )
 
-    fun getButtonAction(activity: FragmentActivity) {
+    fun getButtonAction(activity: ComponentActivity) {
         when (this) {
             Mode -> (activity as SetupActivity).pickDataPath()
             Enable -> InputMethodUtils.showImeEnablerActivity(activity)
