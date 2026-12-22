@@ -14,9 +14,13 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -24,15 +28,18 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.osfans.trime.R
@@ -53,7 +60,7 @@ fun SettingsSection(
             )
         }
         Surface(
-            shape = RoundedCornerShape(16.dp),
+            shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             modifier = Modifier
                 .fillMaxWidth()
@@ -68,7 +75,24 @@ fun SettingsSection(
 fun SettingsDivider() {
     HorizontalDivider(
         modifier = Modifier.padding(start = 56.dp, end = 16.dp),
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+        color = MaterialTheme.colorScheme.outlineVariant,
+    )
+}
+
+@Composable
+private fun SettingsLeadingIcon(
+    @DrawableRes icon: Int,
+    enabled: Boolean,
+) {
+    Icon(
+        painter = painterResource(icon),
+        contentDescription = null,
+        modifier = Modifier.size(24.dp),
+        tint = if (enabled) {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        } else {
+            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+        },
     )
 }
 
@@ -79,6 +103,7 @@ fun SettingsClickItem(
     summary: String? = null,
     @DrawableRes icon: Int? = null,
     enabled: Boolean = true,
+    showChevron: Boolean = true,
     onClick: () -> Unit,
 ) {
     ListItem(
@@ -91,21 +116,31 @@ fun SettingsClickItem(
                 )
             }
         },
-        leadingContent = icon?.let { res ->
+        leadingContent = icon?.let { res -> { SettingsLeadingIcon(res, enabled) } },
+        trailingContent = if (showChevron) {
             {
                 Icon(
-                    painter = painterResource(res),
+                    painter = painterResource(R.drawable.ic_sym_chevron_right_24),
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp),
+                    tint = if (enabled) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                    },
                 )
             }
+        } else {
+            null
         },
         modifier = modifier
             .fillMaxWidth()
-            .clickable(enabled = enabled, onClick = onClick),
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         colors = ListItemDefaults.colors(
             containerColor = Color.Transparent,
             disabledHeadlineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+            disabledLeadingIconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+            disabledTrailingIconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
         ),
     ) {
         Text(
@@ -123,6 +158,7 @@ fun SettingsSwitchItem(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     summary: String? = null,
+    @DrawableRes icon: Int? = null,
     enabled: Boolean = true,
 ) {
     ListItem(
@@ -135,19 +171,26 @@ fun SettingsSwitchItem(
                 )
             }
         },
+        leadingContent = icon?.let { res -> { SettingsLeadingIcon(res, enabled) } },
         trailingContent = {
             Switch(
                 checked = checked,
-                onCheckedChange = onCheckedChange,
+                onCheckedChange = null,
                 enabled = enabled,
             )
         },
         modifier = modifier
             .fillMaxWidth()
-            .clickable(enabled = enabled) { onCheckedChange(!checked) },
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = onCheckedChange,
+            ),
         colors = ListItemDefaults.colors(
             containerColor = Color.Transparent,
             disabledHeadlineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+            disabledLeadingIconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
         ),
     ) {
         Text(
@@ -156,6 +199,61 @@ fun SettingsSwitchItem(
             overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+@Composable
+fun SingleChoiceDialog(
+    title: String,
+    entries: List<String>,
+    selectedIndex: Int,
+    emptyMessage: String,
+    onSelect: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                if (entries.isEmpty()) {
+                    Text(emptyMessage)
+                }
+                entries.forEachIndexed { index, entry ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .selectable(
+                                selected = index == selectedIndex,
+                                role = Role.RadioButton,
+                                onClick = { onSelect(index) },
+                            )
+                            .padding(vertical = 12.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = index == selectedIndex,
+                            onClick = null,
+                        )
+                        Text(
+                            text = entry,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.padding(start = 12.dp),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(android.R.string.cancel))
+            }
+        },
+    )
 }
 
 @Composable
@@ -181,53 +279,6 @@ fun LoadingContent(
             }
         }
     }
-}
-
-@Composable
-fun EmptyContent(
-    text: String,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(32.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-fun SettingsActionRow(
-    title: String,
-    modifier: Modifier = Modifier,
-    @DrawableRes icon: Int = R.drawable.ic_sym_more_horiz_24,
-    onClick: () -> Unit,
-) {
-    SettingsClickItem(
-        title = title,
-        icon = icon,
-        modifier = modifier,
-        onClick = onClick,
-    )
-}
-
-@Composable
-fun SettingsIcon(
-    @DrawableRes icon: Int,
-    modifier: Modifier = Modifier,
-) {
-    Icon(
-        painter = painterResource(icon),
-        contentDescription = null,
-        modifier = modifier.size(24.dp),
-        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
 }
 
 @Composable

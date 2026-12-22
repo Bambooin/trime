@@ -13,16 +13,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSliderState
@@ -37,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -49,8 +44,34 @@ import com.osfans.trime.data.prefs.PreferenceDelegateProvider
 import com.osfans.trime.data.prefs.PreferenceDelegateUi
 import com.osfans.trime.ui.common.SettingsClickItem
 import com.osfans.trime.ui.common.SettingsDivider
+import com.osfans.trime.ui.common.SettingsSection
 import com.osfans.trime.ui.common.SettingsSwitchItem
+import com.osfans.trime.ui.common.SingleChoiceDialog
 import kotlin.math.roundToInt
+
+private val sectionOrder =
+    listOf(
+        R.string.section_typing,
+        R.string.section_sharing,
+        R.string.section_voice_input,
+        R.string.section_layout,
+        R.string.section_indicators,
+        R.string.section_gestures,
+        R.string.section_key_hooks,
+        R.string.section_sound,
+        R.string.section_vibration,
+        R.string.section_speech,
+        R.string.section_display,
+        R.string.section_position,
+        R.string.storage,
+        R.string.section_capture,
+        R.string.section_history,
+        R.string.section_suggestions,
+        R.string.section_rules,
+        R.string.section_appearance,
+        R.string.section_system,
+        R.string.section_diagnostics,
+    )
 
 @Composable
 fun PreferencesScreen(
@@ -62,39 +83,39 @@ fun PreferencesScreen(
 ) {
     val version = rememberPreferenceVersion(provider)
     var dialog by remember { mutableStateOf<PreferenceDelegateUi<*>?>(null) }
+    val sections =
+        remember(provider) {
+            provider.preferenceDelegatesUi
+                .groupBy { it.section }
+                .toList()
+                .sortedBy { (section, _) ->
+                    val index = section?.let(sectionOrder::indexOf) ?: -1
+                    if (index >= 0) index else sectionOrder.size
+                }
+        }
 
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         AppPrefs.defaultInstance().syncToDeviceEncryptedStorage()
     }
-    DisposableEffect(Unit) {
-        onDispose { AppPrefs.defaultInstance().syncToDeviceEncryptedStorage() }
-    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(vertical = 8.dp),
+        contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
     ) {
-        item {
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                shape = MaterialTheme.shapes.large,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp),
+        items(sections) { (section, rows) ->
+            SettingsSection(
+                title = section?.let { stringResource(it) }.orEmpty(),
             ) {
-                Column {
-                    val rows = provider.preferenceDelegatesUi
-                    rows.forEachIndexed { index, ui ->
-                        PreferenceRow(
-                            provider = provider,
-                            ui = ui,
-                            version = version,
-                            onCustomClick = onCustomClick,
-                            onOpenDialog = { dialog = it },
-                            onValueChanged = onValueChanged,
-                        )
-                        if (index != rows.lastIndex) SettingsDivider()
-                    }
+                rows.forEachIndexed { index, ui ->
+                    PreferenceRow(
+                        provider = provider,
+                        ui = ui,
+                        version = version,
+                        onCustomClick = onCustomClick,
+                        onOpenDialog = { dialog = it },
+                        onValueChanged = onValueChanged,
+                    )
+                    if (index != rows.lastIndex) SettingsDivider()
                 }
             }
         }
@@ -112,6 +133,7 @@ fun PreferencesScreen(
         PreferenceDialog(
             provider = provider,
             ui = ui,
+            version = version,
             onDismiss = { dialog = null },
             onValueChanged = onValueChanged,
         )
@@ -131,7 +153,7 @@ private fun PreferenceRow(
     val resources = LocalResources.current
     val enabled = remember(version, ui) { ui.isEnabled() }
     val title = stringResource(ui.titleRes())
-    val summary = remember(version, ui, provider, resources) { ui.summary(provider, context, resources) }
+    val summary = remember(version, ui, provider, context, resources) { ui.summary(provider, context, resources) }
     val value = remember(version, ui, provider) { provider.preferenceDelegates[ui.key]?.getValue() }
 
     when (ui) {
@@ -140,6 +162,7 @@ private fun PreferenceRow(
                 title = title,
                 summary = summary,
                 checked = value as? Boolean ?: ui.defaultValue,
+                icon = ui.icon,
                 enabled = enabled,
                 onCheckedChange = { checked ->
                     setDelegateValue(provider, ui.key, checked)
@@ -152,6 +175,7 @@ private fun PreferenceRow(
             SettingsClickItem(
                 title = title,
                 summary = summary,
+                icon = ui.icon,
                 enabled = enabled,
                 onClick = { onCustomClick(ui.key).let { } },
             )
@@ -166,19 +190,11 @@ private fun PreferenceRow(
             SettingsClickItem(
                 title = title,
                 summary = summary,
+                icon = ui.icon,
                 enabled = enabled,
                 onClick = {
                     if (!onCustomClick(ui.key)) onOpenDialog(ui)
                 },
-            )
-        }
-
-        else -> {
-            SettingsClickItem(
-                title = title,
-                summary = summary,
-                enabled = enabled,
-                onClick = { onCustomClick(ui.key).let { } },
             )
         }
     }
@@ -188,6 +204,7 @@ private fun PreferenceRow(
 private fun PreferenceDialog(
     provider: PreferenceDelegateProvider,
     ui: PreferenceDelegateUi<*>,
+    version: Int,
     onDismiss: () -> Unit,
     onValueChanged: (String) -> Unit,
 ) {
@@ -195,10 +212,11 @@ private fun PreferenceDialog(
         is PreferenceDelegateUi.StringList<*> -> {
             val current = provider.preferenceDelegates[ui.key]?.getValue()
             val selectedIndex = ui.entryValues.indexOf(current)
-            ChoiceDialog(
+            SingleChoiceDialog(
                 title = stringResource(ui.title),
                 entries = ui.entryLabels.map { stringResource(it) },
                 selectedIndex = selectedIndex,
+                emptyMessage = stringResource(R.string.no_options_to_select),
                 onSelect = { index ->
                     setDelegateValue(provider, ui.key, ui.entryValues[index])
                     onValueChanged(ui.key)
@@ -210,13 +228,14 @@ private fun PreferenceDialog(
 
         is PreferenceDelegateUi.UniversalStringList<*> -> {
             val context = LocalContext.current
-            val values = remember(ui) { ui.entryValues() }
-            val labels = remember(ui, context) { ui.entryLabels(context) }
+            val values = remember(version, ui) { ui.entryValues() }
+            val labels = remember(version, ui, context) { ui.entryLabels(context) }
             val current = provider.preferenceDelegates[ui.key]?.getValue()?.toString().orEmpty()
-            ChoiceDialog(
+            SingleChoiceDialog(
                 title = stringResource(ui.title),
                 entries = labels.map { it.toString() },
                 selectedIndex = values.indexOf(current),
+                emptyMessage = stringResource(R.string.no_options_to_select),
                 onSelect = { index ->
                     setDelegateValue(provider, ui.key, values[index])
                     onValueChanged(ui.key)
@@ -287,61 +306,10 @@ private fun PreferenceDialog(
             )
         }
 
-        else -> Unit
+        is PreferenceDelegateUi.StringLike,
+        is PreferenceDelegateUi.Switch,
+        -> Unit
     }
-}
-
-@Composable
-private fun ChoiceDialog(
-    title: String,
-    entries: List<String>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                if (entries.isEmpty()) {
-                    Text(stringResource(R.string.no_theme_to_select))
-                }
-                entries.forEachIndexed { index, label ->
-                    androidx.compose.foundation.layout.Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .selectable(
-                                selected = index == selectedIndex,
-                                role = Role.RadioButton,
-                                onClick = { onSelect(index) },
-                            )
-                            .padding(vertical = 12.dp, horizontal = 4.dp),
-                    ) {
-                        RadioButton(
-                            selected = index == selectedIndex,
-                            onClick = null,
-                        )
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(start = 12.dp),
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(android.R.string.cancel))
-            }
-        },
-    )
 }
 
 @Composable
@@ -511,15 +479,17 @@ private fun SliderValueDialog(
 @Composable
 private fun rememberPreferenceVersion(provider: PreferenceDelegateProvider): Int {
     var version by remember(provider) { mutableIntStateOf(0) }
-    val prefs = provider.preferenceDelegates.values.firstOrNull()?.sharedPreferences
-    DisposableEffect(provider, prefs) {
-        if (prefs == null) return@DisposableEffect onDispose {}
+    val stores = remember(provider) {
+        provider.preferenceDelegates.values.map { it.sharedPreferences }.toSet()
+    }
+    val keys = remember(provider) { provider.preferenceDelegates.keys.toSet() }
+    DisposableEffect(provider, stores) {
         val listener =
-            android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-                version++
+            android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+                if (key != null && key in keys) version++
             }
-        prefs.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+        stores.forEach { it.registerOnSharedPreferenceChangeListener(listener) }
+        onDispose { stores.forEach { it.unregisterOnSharedPreferenceChangeListener(listener) } }
     }
     return version
 }
@@ -532,7 +502,6 @@ private fun PreferenceDelegateUi<*>.titleRes(): Int = when (this) {
     is PreferenceDelegateUi.EditText -> title
     is PreferenceDelegateUi.EditTextInt -> title
     is PreferenceDelegateUi.SeekBarInt -> title
-    else -> 0
 }
 
 private fun PreferenceDelegateUi<*>.summary(
@@ -569,8 +538,6 @@ private fun PreferenceDelegateUi<*>.summary(
                 "$intValue $unit".trim()
             }
         }
-
-        else -> null
     }
 }
 
@@ -580,5 +547,11 @@ private fun setDelegateValue(
     key: String,
     value: Any,
 ) {
-    (provider.preferenceDelegates[key] as? PreferenceDelegate<Any>)?.setValue(value)
+    val delegate = provider.preferenceDelegates[key]
+    if (delegate == null) {
+        timber.log.Timber.w("Missing preference delegate: $key")
+        return
+    }
+    (delegate as? PreferenceDelegate<Any>)?.setValue(value)
+        ?: timber.log.Timber.w("Type mismatch for preference: $key")
 }

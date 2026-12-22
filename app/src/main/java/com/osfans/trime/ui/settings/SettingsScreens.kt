@@ -8,20 +8,10 @@ package com.osfans.trime.ui.settings
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,18 +27,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.osfans.trime.R
+import com.osfans.trime.TrimeApplication
 import com.osfans.trime.data.prefs.AppPrefs
+import com.osfans.trime.data.prefs.PreferenceDelegate
 import com.osfans.trime.data.soundeffect.SoundEffectManager
 import com.osfans.trime.data.theme.ColorManager
 import com.osfans.trime.data.theme.ThemeItem
 import com.osfans.trime.data.theme.ThemeManager
 import com.osfans.trime.ui.common.SettingsClickItem
 import com.osfans.trime.ui.common.SettingsSection
+import com.osfans.trime.ui.common.SingleChoiceDialog
 import com.osfans.trime.util.toast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -72,7 +63,6 @@ fun ClipboardSettingsScreen(modifier: Modifier = Modifier) {
 
 @Composable
 fun KeyboardSettingsScreen(modifier: Modifier = Modifier) {
-    val context = LocalContext.current
     var showSoundEffectPicker by remember { mutableStateOf(false) }
 
     PreferencesScreen(
@@ -89,20 +79,63 @@ fun KeyboardSettingsScreen(modifier: Modifier = Modifier) {
     )
 
     if (showSoundEffectPicker) {
-        val all = remember { SoundEffectManager.getAllSoundEffects().map { it.name } }
-        val current = remember { SoundEffectManager.activeSoundEffect?.name ?: "" }
-        SimpleChoiceDialog(
-            title = stringResource(R.string.custom_sound_effect_name),
-            entries = all,
-            selectedIndex = all.indexOf(current),
-            emptyMessage = stringResource(R.string.no_effect_to_select),
-            onSelect = { index ->
-                if (all[index] != current) SoundEffectManager.switchEffect(all[index])
+        SoundEffectPickerDialog(
+            onSelect = { name ->
+                if (name != SoundEffectManager.activeSoundEffect?.name) {
+                    SoundEffectManager.switchEffect(name)
+                }
                 showSoundEffectPicker = false
             },
             onDismiss = { showSoundEffectPicker = false },
         )
     }
+}
+
+@Composable
+private fun SoundEffectPickerDialog(
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var effects by remember { mutableStateOf<List<String>?>(null) }
+    val current = remember { SoundEffectManager.activeSoundEffect?.name ?: "" }
+
+    LaunchedEffect(Unit) {
+        effects = withContext(Dispatchers.IO) {
+            SoundEffectManager.getAllSoundEffects().map { it.name }
+        }
+    }
+
+    val all = effects
+    if (all == null) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(R.string.custom_sound_effect_name)) },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    CircularProgressIndicator()
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
+        return
+    }
+
+    SingleChoiceDialog(
+        title = stringResource(R.string.custom_sound_effect_name),
+        entries = all,
+        selectedIndex = all.indexOf(current),
+        emptyMessage = stringResource(R.string.no_effect_to_select),
+        onSelect = { onSelect(all[it]) },
+        onDismiss = onDismiss,
+    )
 }
 
 @Composable
@@ -116,9 +149,6 @@ fun ThemeSettingsScreen(
 
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         ThemeManager.syncToDeviceEncryptedStorage()
-    }
-    DisposableEffect(Unit) {
-        onDispose { ThemeManager.syncToDeviceEncryptedStorage() }
     }
 
     PreferencesScreen(
@@ -140,10 +170,11 @@ fun ThemeSettingsScreen(
             }
         },
         footer = {
-            SettingsSection(title = "") {
+            SettingsSection(title = stringResource(R.string.section_diagnostics)) {
                 SettingsClickItem(
                     title = stringResource(R.string.theme_diagnostics),
                     summary = stringResource(R.string.theme_diagnostics_summary),
+                    icon = R.drawable.ic_sym_troubleshoot_24,
                     onClick = onOpenDiagnostics,
                 )
             }
@@ -205,7 +236,7 @@ private fun ThemePickerDialog(
         return
     }
 
-    SimpleChoiceDialog(
+    SingleChoiceDialog(
         title = stringResource(R.string.selected_theme),
         entries = loaded.map { it.name },
         selectedIndex = loaded.indexOfFirst { it.configId == selected },
@@ -231,7 +262,7 @@ private fun ThemePickerDialog(
                         )
                     }
                 }.onFailure {
-                    context.toast(R.string.deploy_finish)
+                    context.toast(it)
                 }
                 onSelected()
             }
@@ -245,7 +276,7 @@ private fun ColorSchemePickerDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val presetSchemes = remember { ThemeManager.activeTheme.presetColorSchemes.entries.toList() }
     val currentScheme = remember { ColorManager.activeColorScheme }
-    SimpleChoiceDialog(
+    SingleChoiceDialog(
         title = stringResource(R.string.normal_mode_color),
         entries = presetSchemes.map { it.value["name"] ?: it.key },
         selectedIndex = presetSchemes.indexOfFirst { it.value == currentScheme },
@@ -262,87 +293,31 @@ private fun ColorSchemePickerDialog(onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun SimpleChoiceDialog(
-    title: String,
-    entries: List<String>,
-    selectedIndex: Int,
-    emptyMessage: String,
-    onSelect: (Int) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                if (entries.isEmpty()) {
-                    Text(emptyMessage)
-                }
-                entries.forEachIndexed { index, entry ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .selectable(
-                                selected = index == selectedIndex,
-                                role = Role.RadioButton,
-                                onClick = { onSelect(index) },
-                            )
-                            .padding(vertical = 12.dp, horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = index == selectedIndex,
-                            onClick = null,
-                        )
-                        Text(
-                            text = entry,
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(start = 12.dp),
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(android.R.string.cancel))
-            }
-        },
-    )
-}
-
-@Composable
 fun AdvancedSettingsScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    PreferencesScreen(
-        provider = AppPrefs.defaultInstance().advanced,
-        modifier = modifier,
-        onValueChanged = { key ->
-            when (key) {
-                AppPrefs.Advanced.UI_MODE -> {
-                    val mode =
-                        when (AppPrefs.defaultInstance().advanced.uiMode.getValue()) {
-                            AppPrefs.Advanced.UiMode.AUTO -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-                            AppPrefs.Advanced.UiMode.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
-                            AppPrefs.Advanced.UiMode.DARK -> AppCompatDelegate.MODE_NIGHT_YES
-                        }
-                    AppCompatDelegate.setDefaultNightMode(mode)
+    val advanced = remember { AppPrefs.defaultInstance().advanced }
+    // Hold the listeners strongly in composition state; PreferenceDelegate stores
+    // listeners in a WeakHashSet, so local references can be collected by R8/GC.
+    val listeners = remember(advanced, context) {
+        object {
+            val onUiModeChange =
+                PreferenceDelegate.OnChangeListener<AppPrefs.Advanced.UiMode> { _, value ->
+                    TrimeApplication.applyAppNightMode(value)
                 }
-
-                AppPrefs.Advanced.SHOW_APP_ICON -> {
-                    showLauncherAlias(
-                        context,
-                        AppPrefs.defaultInstance().advanced.showAppIcon.getValue(),
-                    )
-                }
+            val onShowAppIconChange = PreferenceDelegate.OnChangeListener<Boolean> { _, value ->
+                showLauncherAlias(context, value)
             }
-        },
-    )
+        }
+    }
+    DisposableEffect(advanced, listeners) {
+        advanced.uiMode.registerOnChangeListener(listeners.onUiModeChange)
+        advanced.showAppIcon.registerOnChangeListener(listeners.onShowAppIconChange)
+        onDispose {
+            advanced.uiMode.unregisterOnChangeListener(listeners.onUiModeChange)
+            advanced.showAppIcon.unregisterOnChangeListener(listeners.onShowAppIconChange)
+        }
+    }
+    PreferencesScreen(provider = advanced, modifier = modifier)
 }
 
 private fun showLauncherAlias(

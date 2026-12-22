@@ -25,7 +25,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,6 +57,7 @@ import com.osfans.trime.ui.common.SettingsClickItem
 import com.osfans.trime.ui.common.SettingsDivider
 import com.osfans.trime.ui.common.SettingsSection
 import com.osfans.trime.ui.common.SettingsSwitchItem
+import com.osfans.trime.ui.common.SingleChoiceDialog
 import com.osfans.trime.ui.main.MainViewModel
 import com.osfans.trime.util.ResourceUtils
 import com.osfans.trime.util.buildDocumentsProviderIntent
@@ -184,12 +184,14 @@ fun ProfileSettingsScreen(
                 SettingsClickItem(
                     title = stringResource(R.string.data_storage_mode),
                     summary = stringResource(storageMode.stringRes),
+                    icon = R.drawable.ic_sym_storage_24,
                     onClick = { dialog = ProfileDialog.StorageMode },
                 )
                 SettingsDivider()
                 SettingsClickItem(
                     title = stringResource(R.string.user_data_dir),
                     summary = dataPathSummaryText,
+                    icon = R.drawable.ic_sym_folder_open_24,
                     enabled = storageMode == DataStorageMode.EXTERNAL_SYNC,
                     onClick = { dialog = ProfileDialog.ChangeDataPath },
                 )
@@ -199,6 +201,7 @@ fun ProfileSettingsScreen(
             SettingsSection(title = stringResource(R.string.synchronization)) {
                 SettingsClickItem(
                     title = stringResource(R.string.sync_user_data_immediately),
+                    icon = R.drawable.ic_sym_sync_24,
                     onClick = ::syncUserDataNow,
                 )
                 SettingsDivider()
@@ -210,6 +213,7 @@ fun ProfileSettingsScreen(
                         lastSyncTime = lastSyncTime,
                         lastSyncStatus = lastSyncStatus,
                     ),
+                    icon = R.drawable.ic_sym_schedule_24,
                     checked = backgroundSync,
                     onCheckedChange = { prefs.periodicBackgroundSync.setValue(it) },
                 )
@@ -217,6 +221,7 @@ fun ProfileSettingsScreen(
                 SettingsClickItem(
                     title = stringResource(R.string.periodic_background_sync_interval),
                     summary = syncInterval.toString(),
+                    icon = R.drawable.ic_sym_timer_24,
                     enabled = backgroundSync,
                     onClick = { dialog = ProfileDialog.SyncInterval },
                 )
@@ -227,6 +232,7 @@ fun ProfileSettingsScreen(
                 SettingsClickItem(
                     title = stringResource(R.string.browse_app_data_dir),
                     summary = DataManager.userDataDir.absolutePath,
+                    icon = R.drawable.ic_sym_folder_24,
                     onClick = {
                         runCatching {
                             context.startActivity(buildDocumentsProviderIntent())
@@ -239,6 +245,7 @@ fun ProfileSettingsScreen(
                 SettingsClickItem(
                     title = stringResource(R.string.reset),
                     summary = stringResource(R.string.reset_hint),
+                    icon = R.drawable.ic_sym_settings_backup_restore_24,
                     onClick = {
                         val files = context.assets.list("shared")
                         if (files != null) dialog = ProfileDialog.Reset(files.toList())
@@ -251,22 +258,29 @@ fun ProfileSettingsScreen(
     loading?.let { LoadingDialog(stringResource(it)) }
 
     when (val current = dialog) {
-        ProfileDialog.StorageMode -> StorageModeDialog(
-            current = storageMode,
-            onSelect = { mode ->
-                val oldMode = prefs.dataStorageMode.getValue()
-                prefs.dataStorageMode.setValue(mode)
-                dialog = null
-                if (
-                    oldMode == DataStorageMode.APP_STORAGE &&
-                    mode == DataStorageMode.EXTERNAL_SYNC &&
-                    !UserDataManager.hasExternalAccess()
-                ) {
-                    dialog = ProfileDialog.ExternalSyncFolderPrompt
-                }
-            },
-            onDismiss = { dialog = null },
-        )
+        ProfileDialog.StorageMode -> {
+            val modes = DataStorageMode.entries
+            SingleChoiceDialog(
+                title = stringResource(R.string.data_storage_mode),
+                entries = modes.map { stringResource(it.stringRes) },
+                selectedIndex = modes.indexOf(storageMode),
+                emptyMessage = stringResource(R.string.no_options_to_select),
+                onSelect = { index ->
+                    val mode = modes[index]
+                    val oldMode = prefs.dataStorageMode.getValue()
+                    prefs.dataStorageMode.setValue(mode)
+                    dialog = null
+                    if (
+                        oldMode == DataStorageMode.APP_STORAGE &&
+                        mode == DataStorageMode.EXTERNAL_SYNC &&
+                        !UserDataManager.hasExternalAccess()
+                    ) {
+                        dialog = ProfileDialog.ExternalSyncFolderPrompt
+                    }
+                },
+                onDismiss = { dialog = null },
+            )
+        }
 
         ProfileDialog.ExternalSyncFolderPrompt -> AlertDialog(
             onDismissRequest = {
@@ -366,51 +380,6 @@ fun ProfileSettingsScreen(
 
         null -> Unit
     }
-}
-
-@Composable
-private fun StorageModeDialog(
-    current: DataStorageMode,
-    onSelect: (DataStorageMode) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.data_storage_mode)) },
-        text = {
-            Column {
-                DataStorageMode.entries.forEach { mode ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .selectable(
-                                selected = mode == current,
-                                role = Role.RadioButton,
-                                onClick = { onSelect(mode) },
-                            )
-                            .padding(vertical = 12.dp, horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = mode == current,
-                            onClick = null,
-                        )
-                        Text(
-                            text = stringResource(mode.stringRes),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(start = 12.dp),
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(android.R.string.cancel))
-            }
-        },
-    )
 }
 
 @Composable
