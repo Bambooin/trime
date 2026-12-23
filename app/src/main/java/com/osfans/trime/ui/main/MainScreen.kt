@@ -5,12 +5,12 @@
 
 package com.osfans.trime.ui.main
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -19,6 +19,54 @@ import com.osfans.trime.R
 import com.osfans.trime.ui.common.SettingsClickItem
 import com.osfans.trime.ui.common.SettingsDivider
 import com.osfans.trime.ui.common.SettingsSection
+
+private data class MainEntry(
+    @StringRes val title: Int,
+    @DrawableRes val icon: Int,
+    val route: NavigationRoute,
+)
+
+private val mainSections =
+    listOf(
+        R.string.section_input to
+            listOf(
+                MainEntry(R.string.general, R.drawable.ic_sym_tune_24, NavigationRoute.General),
+                MainEntry(R.string.schemata, R.drawable.ic_sym_translate_24, NavigationRoute.SchemaList),
+                MainEntry(R.string.user_dictionary, R.drawable.ic_sym_menu_book_24, NavigationRoute.UserDict),
+            ),
+        R.string.section_appearance to
+            listOf(
+                MainEntry(
+                    R.string.virtual_keyboard,
+                    R.drawable.ic_sym_keyboard_24,
+                    NavigationRoute.VirtualKeyboard,
+                ),
+                MainEntry(
+                    R.string.candidates_window,
+                    R.drawable.ic_sym_view_agenda_24,
+                    NavigationRoute.CandidatesWindow,
+                ),
+                MainEntry(R.string.theme, R.drawable.ic_sym_palette_24, NavigationRoute.Theme),
+            ),
+        R.string.section_data to
+            listOf(
+                MainEntry(R.string.profile, R.drawable.ic_sym_folder_managed_24, NavigationRoute.Profile),
+                MainEntry(R.string.clipboard, R.drawable.ic_sym_content_paste_24, NavigationRoute.Clipboard),
+            ),
+        R.string.section_system to
+            listOf(
+                MainEntry(
+                    R.string.advanced,
+                    R.drawable.ic_sym_settings_applications_24,
+                    NavigationRoute.Advanced,
+                ),
+                MainEntry(R.string.developer, R.drawable.ic_sym_code_24, NavigationRoute.Developer),
+            ),
+        R.string.about to
+            listOf(
+                MainEntry(R.string.about, R.drawable.ic_sym_info_24, NavigationRoute.About),
+            ),
+    )
 
 @Composable
 fun MainScreen(
@@ -29,48 +77,15 @@ fun MainScreen(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
     ) {
-        item {
-            SettingsSection(title = "") {
-                SettingsClickItem(
-                    title = stringResource(R.string.schemata),
-                    icon = R.drawable.ic_sym_view_list_24,
-                    onClick = { onNavigate(NavigationRoute.SchemaList) },
-                )
-                SettingsDivider()
-                SettingsClickItem(
-                    title = stringResource(R.string.user_dictionary),
-                    icon = R.drawable.ic_sym_book_24,
-                    onClick = { onNavigate(NavigationRoute.UserDict) },
-                )
-                SettingsDivider()
-                SettingsClickItem(
-                    title = stringResource(R.string.profile),
-                    icon = R.drawable.ic_sym_folder_24,
-                    onClick = { onNavigate(NavigationRoute.Profile) },
-                )
-            }
-        }
-        item {
-            SettingsSection(title = "") {
-                val items =
-                    listOf(
-                        R.string.general to (R.drawable.ic_sym_tune_24 to NavigationRoute.General),
-                        R.string.virtual_keyboard to
-                            (R.drawable.ic_sym_keyboard_24 to NavigationRoute.VirtualKeyboard),
-                        R.string.candidates_window to
-                            (R.drawable.ic_sym_list_alt_24 to NavigationRoute.CandidatesWindow),
-                        R.string.theme to (R.drawable.ic_sym_palette_24 to NavigationRoute.Theme),
-                        R.string.clipboard to (R.drawable.ic_sym_content_paste_24 to NavigationRoute.Clipboard),
-                        R.string.advanced to (R.drawable.ic_sym_more_horiz_24 to NavigationRoute.Advanced),
-                    )
-                items.forEachIndexed { index, (title, iconAndRoute) ->
-                    val (icon, route) = iconAndRoute
+        items(mainSections, key = { it.first }) { (sectionTitle, entries) ->
+            SettingsSection(title = stringResource(sectionTitle)) {
+                entries.forEachIndexed { index, entry ->
                     SettingsClickItem(
-                        title = stringResource(title),
-                        icon = icon,
-                        onClick = { onNavigate(route) },
+                        title = stringResource(entry.title),
+                        icon = entry.icon,
+                        onClick = { onNavigate(entry.route) },
                     )
-                    if (index != items.lastIndex) SettingsDivider()
+                    if (index != entries.lastIndex) SettingsDivider()
                 }
             }
         }

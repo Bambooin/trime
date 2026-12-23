@@ -14,12 +14,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 class MainViewModel : ViewModel() {
-    private val _toolbarTitle = MutableStateFlow("")
-    val toolbarTitle: StateFlow<String> = _toolbarTitle.asStateFlow()
-
-    private val _topOptionsMenu = MutableStateFlow(false)
-    val topOptionsMenu: StateFlow<Boolean> = _topOptionsMenu.asStateFlow()
-
     val rime = RimeDaemon.connect(javaClass.name)
 
     val restartBackgroundSyncWork = MutableStateFlow(false)
@@ -34,18 +28,6 @@ class MainViewModel : ViewModel() {
     private val _toolbarDeleteButtonOnClickListener = MutableStateFlow<(() -> Unit)?>(null)
     val toolbarDeleteButtonOnClickListener: StateFlow<(() -> Unit)?> =
         _toolbarDeleteButtonOnClickListener.asStateFlow()
-
-    fun setToolbarTitle(title: String) {
-        _toolbarTitle.value = title
-    }
-
-    fun enableTopOptionsMenu() {
-        _topOptionsMenu.value = true
-    }
-
-    fun disableTopOptionsMenu() {
-        _topOptionsMenu.value = false
-    }
 
     fun enableToolbarEditButton(
         visible: Boolean = true,
