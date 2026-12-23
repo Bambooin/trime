@@ -11,7 +11,6 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -56,10 +55,11 @@ fun AboutScreen(
         contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
     ) {
         item {
-            SettingsSection(title = "") {
+            SettingsSection(title = stringResource(R.string.section_version)) {
                 SettingsClickItem(
                     title = stringResource(R.string.current_version),
                     summary = Const.VERSION_NAME,
+                    icon = R.drawable.ic_sym_info_24,
                     onClick = {
                         openUri("${BuildConfig.BUILD_GIT_REPO}/commit/${BuildConfig.BUILD_COMMIT_HASH}")
                     },
@@ -68,6 +68,7 @@ fun AboutScreen(
                 SettingsClickItem(
                     title = stringResource(R.string.librime_version),
                     summary = BuildConfig.LIBRIME_VERSION,
+                    icon = R.drawable.ic_sym_memory_24,
                     onClick = {
                         val hash = getCommitFromVersionName(BuildConfig.LIBRIME_VERSION)
                         openUri("${Const.LIBRIME_URL}/commit/$hash")
@@ -77,6 +78,7 @@ fun AboutScreen(
                 SettingsClickItem(
                     title = stringResource(R.string.opencc_version),
                     summary = BuildConfig.OPENCC_VERSION,
+                    icon = R.drawable.ic_sym_translate_24,
                     onClick = {
                         val hash = getCommitFromVersionName(BuildConfig.OPENCC_VERSION)
                         openUri("${Const.OPENCC_URL}/commit/$hash")
@@ -86,6 +88,7 @@ fun AboutScreen(
                 SettingsClickItem(
                     title = stringResource(R.string.build_info),
                     summary = buildInfo,
+                    icon = R.drawable.ic_sym_fingerprint_24,
                     onClick = {
                         val clipboard =
                             context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -98,61 +101,56 @@ fun AboutScreen(
             }
         }
         item {
-            SettingsSection(
-                title = "",
-                modifier = Modifier.padding(top = 12.dp),
-            ) {
+            SettingsSection(title = stringResource(R.string.section_links)) {
                 SettingsClickItem(
                     title = stringResource(R.string.privacy_policy),
+                    icon = R.drawable.ic_sym_privacy_tip_24,
                     onClick = { openUri(Const.PRIVACY_POLICY_URL) },
                 )
                 SettingsDivider()
                 SettingsClickItem(
                     title = stringResource(R.string.source_code),
-                    summary = stringResource(R.string.git_repo),
+                    summary = BuildConfig.BUILD_GIT_REPO,
+                    icon = R.drawable.ic_sym_code_24,
                     onClick = { openUri(BuildConfig.BUILD_GIT_REPO) },
                 )
                 SettingsDivider()
                 SettingsClickItem(
                     title = stringResource(R.string.license),
                     summary = Const.LICENSE_SPDX_ID,
+                    icon = R.drawable.ic_sym_description_24,
                     onClick = { openUri(Const.LICENSE_URL) },
                 )
                 SettingsDivider()
                 SettingsClickItem(
                     title = stringResource(R.string.open_source_licenses),
                     summary = stringResource(R.string.licenses_of_third_party_libraries),
+                    icon = R.drawable.ic_sym_library_books_24,
                     onClick = onOpenLicense,
                 )
             }
         }
         item {
-            SettingsSection(
-                title = "",
-                modifier = Modifier.padding(top = 12.dp),
-            ) {
+            SettingsSection(title = stringResource(R.string.section_community)) {
                 SettingsClickItem(
                     title = stringResource(R.string.qq_group_1),
                     summary = Const.QQ_GROUP_1_NUM,
+                    icon = R.drawable.ic_sym_forum_24,
                     onClick = { openUri(Const.QQ_GROUP_1_URL) },
                 )
                 SettingsDivider()
                 SettingsClickItem(
                     title = stringResource(R.string.qq_group_2),
                     summary = Const.QQ_GROUP_2_NUM,
+                    icon = R.drawable.ic_sym_forum_24,
                     onClick = { openUri(Const.QQ_GROUP_2_URL) },
                 )
                 SettingsDivider()
                 SettingsClickItem(
                     title = stringResource(R.string.rime_qq_group),
                     summary = Const.RIME_QQ_GROUP_NUM,
+                    icon = R.drawable.ic_sym_forum_24,
                     onClick = { openUri(Const.RIME_QQ_GROUP_URL) },
-                )
-                SettingsDivider()
-                SettingsClickItem(
-                    title = stringResource(R.string.telegram),
-                    summary = Const.TELEGRAM_NAME,
-                    onClick = { openUri(Const.TELEGRAM_URL) },
                 )
             }
         }

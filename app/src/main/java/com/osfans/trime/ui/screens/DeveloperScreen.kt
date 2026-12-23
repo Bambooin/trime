@@ -39,16 +39,19 @@ fun DeveloperScreen(modifier: Modifier = Modifier) {
         contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
     ) {
         item {
-            SettingsSection(title = "") {
+            SettingsSection(title = stringResource(R.string.section_tools)) {
                 SettingsClickItem(
                     title = stringResource(R.string.real_time_logs),
+                    icon = R.drawable.ic_sym_terminal_24,
                     onClick = { AppUtils.launchLogActivity(context) },
                 )
                 SettingsDivider()
                 SettingsClickItem(
                     title = stringResource(R.string.real_time_logs_clear),
+                    icon = R.drawable.ic_sym_delete_sweep_24,
                     onClick = { dialog = DeveloperDialog.ClearLogs },
                 )
+
             }
         }
     }

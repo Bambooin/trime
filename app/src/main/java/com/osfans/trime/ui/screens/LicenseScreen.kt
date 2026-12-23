@@ -41,7 +41,6 @@ import com.mikepenz.aboutlibraries.entity.License
 import com.osfans.trime.R
 import com.osfans.trime.ui.common.LoadingContent
 import com.osfans.trime.ui.common.SettingsClickItem
-import com.osfans.trime.ui.common.SettingsDivider
 import com.osfans.trime.util.toast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -102,20 +101,17 @@ fun LicenseScreen(modifier: Modifier = Modifier) {
         ) { entry ->
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = MaterialTheme.shapes.large,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
             ) {
-                Column {
-                    SettingsClickItem(
-                        title = "${entry.uniqueId}:${entry.artifactVersion}",
-                        summary = entry.licenses.joinToString { it.spdxId ?: it.name },
-                        onClick = { showLicense(context, entry, onMultiple = { licenseDialog = entry }) },
-                    )
-                    if (entry !== loaded.last()) {
-                        SettingsDivider()
-                    }
-                }
+                SettingsClickItem(
+                    title = "${entry.uniqueId}:${entry.artifactVersion}",
+                    summary = entry.licenses.joinToString { it.spdxId ?: it.name },
+                    icon = R.drawable.ic_sym_description_24,
+                    onClick = { showLicense(context, entry, onMultiple = { licenseDialog = entry }) },
+                )
             }
         }
     }
