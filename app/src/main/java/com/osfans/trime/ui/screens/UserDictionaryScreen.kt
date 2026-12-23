@@ -5,7 +5,6 @@
 
 package com.osfans.trime.ui.screens
 
-import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -23,6 +22,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -34,9 +34,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -49,27 +48,29 @@ import com.osfans.trime.data.userdict.UserDictManager
 import com.osfans.trime.util.toast
 import io.github.whiredplanck.storageaccess.StorageAccess
 import io.github.whiredplanck.storageaccess.StorageDocument
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun UserDictionaryScreen(modifier: Modifier = Modifier) {
+fun UserDictionaryScreen(
+    storageAccess: StorageAccess,
+    scope: CoroutineScope,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val resources = LocalResources.current
-    val activity = context as? ComponentActivity
-    val storageAccess = remember(activity) { activity?.let(::StorageAccess) }
-    val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val entries = remember { mutableStateListOf<String>() }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    val entries = rememberSaveable { mutableStateListOf<String>() }
+    var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
-        entries.clear()
         val list =
             withContext(Dispatchers.IO) {
                 UserDictManager.getUserDictList().toList()
             }
+        entries.clear()
         entries.addAll(list)
     }
 
@@ -115,10 +116,33 @@ fun UserDictionaryScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        floatingActionButton = {
+            // M3: hide the FAB while a snackbar is shown so they never overlap.
+            if (snackbarHostState.currentSnackbarData == null) {
+                FloatingActionButton(
+                    onClick = {
+                        scope.launch {
+                            val picked =
+                                storageAccess.pickFile(mimeTypes = arrayOf("text/plain"))
+                                    ?: return@launch
+                            importFromDoc(picked, dictName = "", merge = true)
+                        }
+                    },
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_sym_add_24),
+                        contentDescription = stringResource(R.string.import_),
+                    )
+                }
+            }
+        },
+    ) { padding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 96.dp),
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
         ) {
             item {
                 Surface(
@@ -135,7 +159,7 @@ fun UserDictionaryScreen(modifier: Modifier = Modifier) {
                                         IconButton(onClick = { menuExpanded = true }) {
                                             Icon(
                                                 painter = painterResource(R.drawable.ic_sym_more_horiz_24),
-                                                contentDescription = null,
+                                                contentDescription = stringResource(R.string.more_options),
                                             )
                                         }
                                         DropdownMenu(
@@ -166,10 +190,9 @@ fun UserDictionaryScreen(modifier: Modifier = Modifier) {
                                                 text = { Text(stringResource(R.string.import_)) },
                                                 onClick = {
                                                     menuExpanded = false
-                                                    val access = storageAccess ?: return@DropdownMenuItem
                                                     scope.launch {
                                                         val picked =
-                                                            access.pickFile(
+                                                            storageAccess.pickFile(
                                                                 mimeTypes = arrayOf("text/plain"),
                                                             ) ?: return@launch
                                                         importFromDoc(
@@ -184,11 +207,10 @@ fun UserDictionaryScreen(modifier: Modifier = Modifier) {
                                                 text = { Text(stringResource(R.string.export)) },
                                                 onClick = {
                                                     menuExpanded = false
-                                                    val access = storageAccess ?: return@DropdownMenuItem
                                                     scope.launch {
                                                         try {
                                                             val doc =
-                                                                access.createFile(
+                                                                storageAccess.createFile(
                                                                     filename = "$dictName.txt",
                                                                     mimeType = "text/plain",
                                                                 ) ?: return@launch
@@ -227,7 +249,7 @@ fun UserDictionaryScreen(modifier: Modifier = Modifier) {
                             if (index != entries.lastIndex) {
                                 HorizontalDivider(
                                     modifier = Modifier.padding(start = 16.dp, end = 16.dp),
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                    color = MaterialTheme.colorScheme.outlineVariant,
                                 )
                             }
                         }
@@ -235,33 +257,6 @@ fun UserDictionaryScreen(modifier: Modifier = Modifier) {
                 }
             }
         }
-
-        FloatingActionButton(
-            onClick = {
-                val access = storageAccess ?: return@FloatingActionButton
-                scope.launch {
-                    val picked =
-                        access.pickFile(mimeTypes = arrayOf("text/plain"))
-                            ?: return@launch
-                    importFromDoc(picked, dictName = "", merge = true)
-                }
-            },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(16.dp),
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_sym_add_24),
-                contentDescription = stringResource(R.string.import_),
-            )
-        }
-
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(16.dp),
-        )
     }
 
     errorMessage?.let { message ->

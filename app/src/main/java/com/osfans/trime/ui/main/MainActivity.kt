@@ -80,10 +80,13 @@ import com.osfans.trime.ui.theme.TrimeTheme
 import com.osfans.trime.util.parcelable
 import com.osfans.trime.util.startActivity
 import com.osfans.trime.worker.BackgroundSyncWork
+import io.github.whiredplanck.storageaccess.StorageAccess
 import timber.log.Timber
 
 class MainActivity : AppCompatActivity() {
     private val viewModel: MainViewModel by viewModels()
+
+    private val storageAccess = StorageAccess(this)
 
     private val uiMode by AppPrefs.defaultInstance().advanced.uiMode
 
@@ -122,6 +125,7 @@ class MainActivity : AppCompatActivity() {
                 MainAppContent(
                     viewModel = viewModel,
                     testInputOpen = testInputOpen,
+                    storageAccess = storageAccess,
                     onNavControllerReady = { controller ->
                         navController = controller
                         pendingRoute?.let { route ->
@@ -217,6 +221,7 @@ class MainActivity : AppCompatActivity() {
 private fun MainAppContent(
     viewModel: MainViewModel,
     testInputOpen: MutableState<Boolean>,
+    storageAccess: StorageAccess,
     onNavControllerReady: (NavController) -> Unit,
 ) {
     val navController = rememberNavController()
@@ -353,10 +358,10 @@ private fun MainAppContent(
                         SchemaListScreen(viewModel = viewModel)
                     }
                     composable<NavigationRoute.UserDict> {
-                        UserDictionaryScreen()
+                        UserDictionaryScreen(storageAccess = storageAccess)
                     }
                     composable<NavigationRoute.Profile> {
-                        ProfileSettingsScreen(viewModel = viewModel)
+                        ProfileSettingsScreen(viewModel = viewModel, storageAccess = storageAccess)
                     }
                     composable<NavigationRoute.General> {
                         GeneralSettingsScreen()

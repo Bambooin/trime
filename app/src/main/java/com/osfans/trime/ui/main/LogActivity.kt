@@ -36,13 +36,13 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
 import com.osfans.trime.R
 import com.osfans.trime.ui.theme.TrimeTheme
 import com.osfans.trime.util.DeviceInfo
@@ -50,12 +50,14 @@ import com.osfans.trime.util.Logcat
 import com.osfans.trime.util.iso8601UTCDateTime
 import com.osfans.trime.util.toast
 import io.github.whiredplanck.storageaccess.StorageAccess
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 class LogActivity : ComponentActivity() {
-    private val storageAccess by lazy { StorageAccess(this) }
+    private val storageAccess = StorageAccess(this)
 
     companion object {
         const val FROM_DEPLOY = "from_deploy"
@@ -73,6 +75,7 @@ class LogActivity : ComponentActivity() {
                     fromDeploy = fromDeploy,
                     deployTrace = deployTrace,
                     onBack = ::finish,
+                    scope = lifecycleScope,
                     storageAccess = storageAccess,
                 )
             }
@@ -86,10 +89,10 @@ private fun LogScreen(
     fromDeploy: Boolean,
     deployTrace: String,
     onBack: () -> Unit,
+    scope: CoroutineScope,
     storageAccess: StorageAccess,
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val logcat = remember(fromDeploy) { if (fromDeploy) null else Logcat() }
     val lines = remember(fromDeploy) {
         mutableStateListOf<String>().apply {
@@ -99,7 +102,10 @@ private fun LogScreen(
     val listState = rememberLazyListState()
 
     DisposableEffect(logcat) {
-        onDispose { logcat?.shutdownLogFlow() }
+        onDispose {
+            logcat?.shutdownLogFlow()
+            logcat?.cancel()
+        }
     }
     LaunchedEffect(logcat) {
         val active = logcat ?: return@LaunchedEffect
@@ -112,7 +118,7 @@ private fun LogScreen(
         collector.join()
     }
 
-    val currentLog = remember(lines.size) { lines.joinToString("\n") }
+    val currentLog = lines.joinToString("\n")
 
     fun copyLog() {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -134,6 +140,7 @@ private fun LogScreen(
                     StorageAccess.writeFile(doc.uri) { outs ->
                         outs.bufferedWriter().use {
                             it.write(DeviceInfo.get(context))
+                            it.newLine()
                             it.write(lines.joinToString("\n"))
                         }
                     }
@@ -164,14 +171,16 @@ private fun LogScreen(
                     IconButton(onClick = onBack) {
                         Icon(
                             painter = painterResource(R.drawable.ic_sym_arrow_back_24),
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.back),
                         )
                     }
                 },
             )
         },
         bottomBar = {
-            Surface(tonalElevation = 3.dp) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()

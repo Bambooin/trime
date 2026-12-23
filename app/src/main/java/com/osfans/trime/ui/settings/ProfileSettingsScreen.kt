@@ -7,8 +7,8 @@ package com.osfans.trime.ui.settings
 
 import android.content.SharedPreferences
 import android.content.res.Resources
+import android.os.Parcelable
 import android.provider.DocumentsContract
-import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -33,7 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +52,7 @@ import com.osfans.trime.core.data.DataStorageMode
 import com.osfans.trime.core.data.UserDataManager
 import com.osfans.trime.daemon.RimeDaemon
 import com.osfans.trime.data.prefs.AppPrefs
+import com.osfans.trime.data.prefs.PreferenceDelegate
 import com.osfans.trime.ui.common.LoadingDialog
 import com.osfans.trime.ui.common.SettingsClickItem
 import com.osfans.trime.ui.common.SettingsDivider
@@ -64,40 +65,62 @@ import com.osfans.trime.util.buildDocumentsProviderIntent
 import com.osfans.trime.util.customFormatTimeInDefault
 import com.osfans.trime.util.toast
 import io.github.whiredplanck.storageaccess.StorageAccess
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.parcelize.Parcelize
 
-private sealed interface ProfileDialog {
+@Parcelize
+private sealed interface ProfileDialog : Parcelable {
+    @Parcelize
     data object StorageMode : ProfileDialog
 
+    @Parcelize
     data object ExternalSyncFolderPrompt : ProfileDialog
 
+    @Parcelize
     data object ChangeDataPath : ProfileDialog
 
+    @Parcelize
     data object FallbackToAppStorage : ProfileDialog
 
+    @Parcelize
     data object SyncInterval : ProfileDialog
 
+    @Parcelize
     data class Reset(val files: List<String>) : ProfileDialog
 }
 
 @Composable
 fun ProfileSettingsScreen(
     viewModel: MainViewModel,
+    storageAccess: StorageAccess,
+    scope: CoroutineScope,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
-    val activity = context as? ComponentActivity
-    val storageAccess = remember(activity) { activity?.let(::StorageAccess) }
-    val scope = rememberCoroutineScope()
     val prefs = remember { AppPrefs.defaultInstance().profile }
-    var dialog by remember { mutableStateOf<ProfileDialog?>(null) }
-    var loading by remember { mutableStateOf<Int?>(null) }
-    var pendingExternalSyncSetup by remember { mutableStateOf(false) }
+    var dialog by rememberSaveable { mutableStateOf<ProfileDialog?>(null) }
+    var loading by rememberSaveable { mutableStateOf<Int?>(null) }
+    var pendingExternalSyncSetup by rememberSaveable { mutableStateOf(false) }
 
     val version = rememberProfileVersion(prefs)
+    val onSyncChange = remember(prefs, viewModel) {
+        PreferenceDelegate.OnChangeListener<Any> { _, _ ->
+            // MainActivity starts or cancels the work on pause according to the pref.
+            viewModel.restartBackgroundSyncWork.value = true
+        }
+    }
+    DisposableEffect(prefs, viewModel, onSyncChange) {
+        prefs.periodicBackgroundSync.registerOnChangeListener(onSyncChange)
+        prefs.periodicBackgroundSyncInterval.registerOnChangeListener(onSyncChange)
+        onDispose {
+            prefs.periodicBackgroundSync.unregisterOnChangeListener(onSyncChange)
+            prefs.periodicBackgroundSyncInterval.unregisterOnChangeListener(onSyncChange)
+        }
+    }
 
     val storageMode = remember(version) { prefs.dataStorageMode.getValue() }
     val externalRimeDir = remember(version) { prefs.externalRimeTreeUri.getValue() }
@@ -113,9 +136,8 @@ fun ProfileSettingsScreen(
     }
 
     fun pickDataPath() {
-        val access = storageAccess ?: return
         scope.launch {
-            val picked = access.pickDirectory()
+            val picked = storageAccess.pickDirectory()
             if (picked == null) {
                 if (pendingExternalSyncSetup) cancelExternalSyncSetup()
                 return@launch
@@ -346,9 +368,6 @@ fun ProfileSettingsScreen(
             initial = syncInterval,
             onConfirm = { interval ->
                 prefs.periodicBackgroundSyncInterval.setValue(interval)
-                if (backgroundSync) {
-                    viewModel.restartBackgroundSyncWork.value = true
-                }
                 dialog = null
             },
             onDismiss = { dialog = null },
@@ -471,6 +490,7 @@ private fun ResetDialog(
         },
         confirmButton = {
             TextButton(
+                enabled = checked.any { it },
                 onClick = {
                     val selected = checked.copyOf()
                     onConfirm(selected)
@@ -533,11 +553,12 @@ private fun rememberProfileVersion(prefs: AppPrefs.Profile): Int {
     var version by remember(prefs) { mutableIntStateOf(0) }
     val shared =
         remember(prefs) { prefs.preferenceDelegates.values.firstOrNull()?.sharedPreferences }
+    val keys = remember(prefs) { prefs.preferenceDelegates.keys.toSet() }
     DisposableEffect(prefs, shared) {
         if (shared == null) return@DisposableEffect onDispose {}
         val listener =
-            SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-                version++
+            SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+                if (key != null && key in keys) version++
             }
         shared.registerOnSharedPreferenceChangeListener(listener)
         onDispose { shared.unregisterOnSharedPreferenceChangeListener(listener) }
