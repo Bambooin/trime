@@ -584,7 +584,6 @@ class AppPrefs(
 
         companion object {
             const val EXTERNAL_RIME_TREE_URI = "profile_external_rime_tree_uri"
-            const val EXTERNAL_RIME_DISPLAY_NAME = "profile_external_rime_display_name"
             const val DATA_STORAGE_MODE = "profile_data_storage_mode"
             const val PERIODIC_BACKGROUND_SYNC = "periodic_background_sync"
             const val PERIODIC_BACKGROUND_SYNC_INTERVAL = "periodic_background_sync_interval"
