@@ -237,6 +237,14 @@ class AppPrefs(
                 section = R.string.section_layout,
             )
 
+        val expandKeypressArea = switch(
+            R.string.expand_keypress_area_to_edge,
+            EXPAND_KEYPRESS_AREA,
+            false,
+            icon = R.drawable.ic_sym_open_in_full_24,
+            section = R.string.section_layout,
+        )
+
         val horizontalCandidateMode =
             enum(
                 R.string.horizontal_candidate_style,
@@ -310,13 +318,6 @@ class AppPrefs(
             POPUP_ON_KEY_PRESS,
             false,
             icon = R.drawable.ic_sym_chat_bubble_24,
-            section = R.string.section_indicators,
-        )
-        val expandKeypressArea = switch(
-            R.string.expand_keypress_area_to_edge,
-            EXPAND_KEYPRESS_AREA,
-            false,
-            icon = R.drawable.ic_sym_open_in_full_24,
             section = R.string.section_indicators,
         )
 
@@ -438,6 +439,17 @@ class AppPrefs(
             section = R.string.section_gestures,
         )
 
+        val slideStepSize = int(
+            R.string.key_slide_step_size,
+            SLIDE_STEP_SIZE,
+            24,
+            1,
+            100,
+            "dp",
+            icon = R.drawable.ic_sym_open_with_24,
+            section = R.string.section_gestures,
+        )
+
         val longPressTimeout = int(
             R.string.key_long_press_timeout,
             LONG_PRESS_TIMEOUT,
@@ -471,17 +483,6 @@ class AppPrefs(
             "ms",
             10,
             icon = R.drawable.ic_sym_timer_24,
-            section = R.string.section_gestures,
-        )
-
-        val slideStepSize = int(
-            R.string.key_slide_step_size,
-            SLIDE_STEP_SIZE,
-            24,
-            1,
-            100,
-            "dp",
-            icon = R.drawable.ic_sym_open_with_24,
             section = R.string.section_gestures,
         )
 
@@ -625,30 +626,6 @@ class AppPrefs(
             icon = R.drawable.ic_sym_content_paste_24,
             section = R.string.section_capture,
         )
-        val clipboardSuggestion = switch(
-            R.string.clipboard_suggestion,
-            CLIPBOARD_SUGGESTION,
-            true,
-            icon = R.drawable.ic_sym_lightbulb_24,
-            section = R.string.section_capture,
-        ) { clipboardListening.getValue() }
-        val clipboardSuggestionTimeout = int(
-            R.string.clipboard_suggestion_timeout,
-            CLIPBOARD_SUGGESTION_TIMEOUT,
-            20,
-            0,
-            100,
-            "s",
-            icon = R.drawable.ic_sym_timer_24,
-            section = R.string.section_capture,
-        ) { clipboardListening.getValue() && clipboardSuggestion.getValue() }
-        val clipboardReturnAfterPaste = switch(
-            R.string.clipboard_return_after_paste,
-            CLIPBOARD_RETURN_AFTER_PASTE,
-            true,
-            icon = R.drawable.ic_sym_keyboard_return_24,
-            section = R.string.section_capture,
-        ) { clipboardListening.getValue() }
         val clipboardMaskSensitive = switch(
             R.string.clipboard_mask_sensitive,
             CLIPBOARD_MASK_SENSITIVE,
@@ -662,6 +639,30 @@ class AppPrefs(
             10,
             icon = R.drawable.ic_sym_numbers_24,
             section = R.string.section_history,
+        ) { clipboardListening.getValue() }
+        val clipboardSuggestion = switch(
+            R.string.clipboard_suggestion,
+            CLIPBOARD_SUGGESTION,
+            true,
+            icon = R.drawable.ic_sym_lightbulb_24,
+            section = R.string.section_suggestions,
+        ) { clipboardListening.getValue() }
+        val clipboardSuggestionTimeout = int(
+            R.string.clipboard_suggestion_timeout,
+            CLIPBOARD_SUGGESTION_TIMEOUT,
+            20,
+            0,
+            100,
+            "s",
+            icon = R.drawable.ic_sym_timer_24,
+            section = R.string.section_suggestions,
+        ) { clipboardListening.getValue() && clipboardSuggestion.getValue() }
+        val clipboardReturnAfterPaste = switch(
+            R.string.clipboard_return_after_paste,
+            CLIPBOARD_RETURN_AFTER_PASTE,
+            true,
+            icon = R.drawable.ic_sym_keyboard_return_24,
+            section = R.string.section_suggestions,
         ) { clipboardListening.getValue() }
         val clipboardCompareRules = editText(
             R.string.clipboard_compare_rules,
@@ -697,19 +698,19 @@ class AppPrefs(
             DARK(R.string.dark),
         }
 
+        val uiMode = enum(
+            R.string.ui_mode,
+            UI_MODE,
+            UiMode.AUTO,
+            icon = R.drawable.ic_sym_dark_mode_24,
+            section = R.string.section_appearance,
+        )
         val dynamicColor = switch(
             R.string.dynamic_color,
             DYNAMIC_COLOR,
             true,
             R.string.dynamic_color_summary,
             icon = R.drawable.ic_sym_palette_24,
-            section = R.string.section_appearance,
-        )
-        val uiMode = enum(
-            R.string.ui_mode,
-            UI_MODE,
-            UiMode.AUTO,
-            icon = R.drawable.ic_sym_dark_mode_24,
             section = R.string.section_appearance,
         )
         val showAppIcon = switch(

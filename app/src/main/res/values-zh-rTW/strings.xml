@@ -250,6 +250,7 @@
     </plurals>
     <string name="backed_up_x_to_sync_dir">已備份 %1$s 到同步目錄</string>
     <string name="import_">匯入</string>
+    <string name="more_options">更多選項</string>
     <string name="import_error">匯入錯誤</string>
     <plurals name="import_n_entries">
         <item quantity="other">已匯入 %1$d 個詞條</item>
@@ -292,7 +293,7 @@
     <string name="section_sharing">共用</string>
     <string name="section_voice_input">語音輸入</string>
     <string name="section_layout">版面配置</string>
-    <string name="section_indicators">提示與彈出視窗</string>
+    <string name="section_indicators">顯示與彈出視窗</string>
     <string name="section_sound">音效</string>
     <string name="section_vibration">震動</string>
     <string name="section_speech">語音朗讀</string>
@@ -301,6 +302,7 @@
     <string name="section_display">顯示</string>
     <string name="section_position">位置</string>
     <string name="section_capture">擷取</string>
+    <string name="section_suggestions">提示與貼上</string>
     <string name="section_history">歷史記錄</string>
     <string name="section_rules">規則</string>
     <string name="section_version">版本</string>

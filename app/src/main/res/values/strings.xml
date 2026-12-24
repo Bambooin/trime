@@ -248,6 +248,7 @@
     <string name="max_span_count_landscape">Maximum candidates per row (landscape)</string>
     <string name="user_dictionary">User dictionary</string>
     <string name="import_">Import</string>
+    <string name="more_options">More options</string>
     <string name="import_error">Import error</string>
     <plurals name="import_n_entries">
         <item quantity="one">Imported %1$d entry</item>
@@ -296,7 +297,7 @@
     <string name="section_sharing">Sharing</string>
     <string name="section_voice_input">Voice input</string>
     <string name="section_layout">Layout</string>
-    <string name="section_indicators">Indicators &amp; popups</string>
+    <string name="section_indicators">Display &amp; popups</string>
     <string name="section_sound">Sound</string>
     <string name="section_vibration">Vibration</string>
     <string name="section_speech">Speech</string>
@@ -305,6 +306,7 @@
     <string name="section_display">Display</string>
     <string name="section_position">Position</string>
     <string name="section_capture">Capture</string>
+    <string name="section_suggestions">Suggestions &amp; pasting</string>
     <string name="section_history">History</string>
     <string name="section_rules">Rules</string>
     <string name="section_version">Version</string>
