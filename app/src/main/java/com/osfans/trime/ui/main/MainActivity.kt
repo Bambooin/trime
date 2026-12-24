@@ -7,14 +7,17 @@ package com.osfans.trime.ui.main
 
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.compose.BackHandler
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -28,24 +31,30 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.core.os.BundleCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -60,7 +69,6 @@ import com.osfans.trime.R
 import com.osfans.trime.core.data.UserDataManager
 import com.osfans.trime.crashreport.CrashReport
 import com.osfans.trime.daemon.launchOnReady
-import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.data.soundeffect.SoundEffectManager
 import com.osfans.trime.ui.screens.AboutScreen
 import com.osfans.trime.ui.screens.DeveloperScreen
@@ -81,6 +89,7 @@ import com.osfans.trime.util.parcelable
 import com.osfans.trime.util.startActivity
 import com.osfans.trime.worker.BackgroundSyncWork
 import io.github.whiredplanck.storageaccess.StorageAccess
+import kotlinx.coroutines.CoroutineScope
 import timber.log.Timber
 
 class MainActivity : AppCompatActivity() {
@@ -88,23 +97,15 @@ class MainActivity : AppCompatActivity() {
 
     private val storageAccess = StorageAccess(this)
 
-    private val uiMode by AppPrefs.defaultInstance().advanced.uiMode
-
     private var navController: NavController? = null
     private var pendingRoute: NavigationRoute? = null
 
-    private val testInputOpen = mutableStateOf(false)
     private val showNotificationPermissionDialog = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        val uiMode =
-            when (uiMode) {
-                AppPrefs.Advanced.UiMode.AUTO -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-                AppPrefs.Advanced.UiMode.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
-                AppPrefs.Advanced.UiMode.DARK -> AppCompatDelegate.MODE_NIGHT_YES
-            }
-        AppCompatDelegate.setDefaultNightMode(uiMode)
+        // Night mode is applied centrally in TrimeApplication so all entry points agree.
         super.onCreate(savedInstanceState)
+        pendingRoute = savedInstanceState?.let { BundleCompat.getParcelable(it, EXTRA_PENDING_ROUTE, NavigationRoute::class.java) }
         CrashReport.loadPending(this)?.let { pending ->
             try {
                 startActivity(CrashReport.createIntent(this, pending.stackTrace, pending.pid))
@@ -124,8 +125,8 @@ class MainActivity : AppCompatActivity() {
             TrimeTheme {
                 MainAppContent(
                     viewModel = viewModel,
-                    testInputOpen = testInputOpen,
                     storageAccess = storageAccess,
+                    scope = lifecycleScope,
                     onNavControllerReady = { controller ->
                         navController = controller
                         pendingRoute?.let { route ->
@@ -133,6 +134,7 @@ class MainActivity : AppCompatActivity() {
                             navigateToRoute(controller, route)
                         }
                     },
+                    onMinimize = { moveTaskToBack(false) },
                 )
                 if (showNotificationPermissionDialog.value) {
                     NotificationPermissionDialog(
@@ -155,6 +157,11 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         processIntent(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        pendingRoute?.let { outState.putParcelable(EXTRA_PENDING_ROUTE, it) }
     }
 
     private fun processIntent(intent: Intent?) {
@@ -181,7 +188,9 @@ class MainActivity : AppCompatActivity() {
         route: NavigationRoute,
     ) {
         controller.popBackStack(NavigationRoute.Main, false)
-        controller.navigate(route)
+        if (route != NavigationRoute.Main) {
+            controller.navigate(route)
+        }
     }
 
     override fun onPause() {
@@ -199,11 +208,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    override fun onStop() {
-        super.onStop()
-        testInputOpen.value = false
-    }
-
     private fun checkNotificationPermission() {
         val permission = PermissionLists.getPostNotificationsPermission()
         if (!XXPermissions.isGrantedPermission(this, permission)) {
@@ -213,6 +217,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_SETTINGS_ROUTE = "${BuildConfig.APPLICATION_ID}.EXTRA_SETTINGS_ROUTE"
+        private const val EXTRA_PENDING_ROUTE = "${BuildConfig.APPLICATION_ID}.EXTRA_PENDING_ROUTE"
     }
 }
 
@@ -220,12 +225,14 @@ class MainActivity : AppCompatActivity() {
 @Composable
 private fun MainAppContent(
     viewModel: MainViewModel,
-    testInputOpen: MutableState<Boolean>,
     storageAccess: StorageAccess,
+    scope: CoroutineScope,
     onNavControllerReady: (NavController) -> Unit,
+    onMinimize: () -> Unit,
 ) {
     val navController = rememberNavController()
     LaunchedEffect(navController) {
+        navController.enableOnBackPressed(true)
         onNavControllerReady(navController)
     }
 
@@ -242,18 +249,22 @@ private fun MainAppContent(
     val backPressedDispatcher =
         LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
 
-    var testInputOption by rememberSaveable { mutableIntStateOf(0) }
-
-    BackHandler(enabled = testInputOpen.value) {
-        testInputOpen.value = false
+    // NavHost's back callback is disabled at the root destination, so enabling
+    // this callback only at the root minimizes the task instead of finishing it.
+    if (backPressedDispatcher != null) {
+        DisposableEffect(backPressedDispatcher, isRoot, onMinimize) {
+            val callback = object : OnBackPressedCallback(isRoot) {
+                override fun handleOnBackPressed() = onMinimize()
+            }
+            backPressedDispatcher.addCallback(callback)
+            onDispose { callback.remove() }
+        }
     }
 
-    val navigateUp: () -> Unit = {
-        if (backPressedDispatcher?.hasEnabledCallbacks() == true) {
-            backPressedDispatcher.onBackPressed()
-        } else {
-            navController.navigateUp()
-        }
+    var testInputOpen by rememberSaveable { mutableStateOf(false) }
+    var testInputOption by rememberSaveable { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        testInputOpen = false
     }
 
     Box(
@@ -284,8 +295,10 @@ private fun MainAppContent(
                         }
                     },
                     navigationIcon = {
+                        // On the main settings (root) page there is no back arrow;
+                        // elsewhere it pops the back stack (or delegates to nested back handlers).
                         if (!isRoot) {
-                            IconButton(onClick = navigateUp) {
+                            IconButton(onClick = { backPressedDispatcher?.onBackPressed() }) {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_sym_arrow_back_24),
                                     contentDescription = stringResource(R.string.back),
@@ -303,14 +316,6 @@ private fun MainAppContent(
                                 Icon(
                                     painter = painterResource(R.drawable.ic_sym_refresh_24),
                                     contentDescription = stringResource(R.string.deploy),
-                                )
-                            }
-                            IconButton(
-                                onClick = { testInputOpen.value = true },
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_sym_keyboard_24),
-                                    contentDescription = stringResource(R.string.test_input),
                                 )
                             }
                         } else {
@@ -348,6 +353,10 @@ private fun MainAppContent(
                     navController = navController,
                     startDestination = NavigationRoute.Main,
                     modifier = Modifier.fillMaxSize(),
+                    enterTransition = { slideInHorizontally { it / 4 } + fadeIn() },
+                    exitTransition = { slideOutHorizontally { -it / 8 } + fadeOut() },
+                    popEnterTransition = { slideInHorizontally { -it / 4 } + fadeIn() },
+                    popExitTransition = { slideOutHorizontally { it / 4 } + fadeOut() },
                 ) {
                     composable<NavigationRoute.Main> {
                         MainScreen(
@@ -358,10 +367,17 @@ private fun MainAppContent(
                         SchemaListScreen(viewModel = viewModel)
                     }
                     composable<NavigationRoute.UserDict> {
-                        UserDictionaryScreen(storageAccess = storageAccess)
+                        UserDictionaryScreen(
+                            storageAccess = storageAccess,
+                            scope = scope,
+                        )
                     }
                     composable<NavigationRoute.Profile> {
-                        ProfileSettingsScreen(viewModel = viewModel, storageAccess = storageAccess)
+                        ProfileSettingsScreen(
+                            viewModel = viewModel,
+                            storageAccess = storageAccess,
+                            scope = scope,
+                        )
                     }
                     composable<NavigationRoute.General> {
                         GeneralSettingsScreen()
@@ -389,7 +405,7 @@ private fun MainAppContent(
                         AdvancedSettingsScreen()
                     }
                     composable<NavigationRoute.Developer> {
-                        DeveloperScreen()
+                        DeveloperScreen(onOpenTestInput = { testInputOpen = true })
                     }
                     composable<NavigationRoute.About> {
                         AboutScreen(
@@ -402,15 +418,25 @@ private fun MainAppContent(
                         LicenseScreen()
                     }
                 }
-
-                if (testInputOpen.value) {
-                    TestInputPanel(
-                        selectedOption = testInputOption,
-                        onSelectOption = { testInputOption = it },
-                        onDismiss = { testInputOpen.value = false },
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                    )
-                }
+            }
+        }
+        if (testInputOpen) {
+            val sheetState =
+                rememberBottomSheetState(
+                    initialValue = SheetValue.Hidden,
+                    enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+                )
+            ModalBottomSheet(
+                onDismissRequest = { testInputOpen = false },
+                sheetState = sheetState,
+            ) {
+                TestInputPanel(
+                    selectedOption = testInputOption,
+                    onSelectOption = { testInputOption = it },
+                    onDismiss = { testInputOpen = false },
+                    sheetSettled = sheetState.currentValue == SheetValue.Expanded &&
+                        !sheetState.isAnimationRunning,
+                )
             }
         }
     }

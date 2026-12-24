@@ -30,7 +30,10 @@ import com.osfans.trime.util.Logcat
 private enum class DeveloperDialog { ClearLogs }
 
 @Composable
-fun DeveloperScreen(modifier: Modifier = Modifier) {
+fun DeveloperScreen(
+    onOpenTestInput: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     var dialog by remember { mutableStateOf<DeveloperDialog?>(null) }
 
@@ -40,6 +43,12 @@ fun DeveloperScreen(modifier: Modifier = Modifier) {
     ) {
         item {
             SettingsSection(title = stringResource(R.string.section_tools)) {
+                SettingsClickItem(
+                    title = stringResource(R.string.test_input),
+                    icon = R.drawable.ic_sym_input_24,
+                    onClick = onOpenTestInput,
+                )
+                SettingsDivider()
                 SettingsClickItem(
                     title = stringResource(R.string.real_time_logs),
                     icon = R.drawable.ic_sym_terminal_24,

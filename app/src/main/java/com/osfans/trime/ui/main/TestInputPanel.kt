@@ -5,7 +5,6 @@
 
 package com.osfans.trime.ui.main
 
-import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
@@ -17,8 +16,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,7 +29,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,6 +80,7 @@ fun TestInputPanel(
     selectedOption: Int,
     onSelectOption: (Int) -> Unit,
     onDismiss: () -> Unit,
+    sheetSettled: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val option = TestInputOptions[selectedOption.coerceIn(TestInputOptions.indices)]
@@ -86,16 +88,22 @@ fun TestInputPanel(
     val focusRequester = remember { FocusRequester() }
     // Keep one TextFieldState across the plain and secure fields so switching
     // input options preserves the typed text without deprecated transformations.
-    val textFieldState = rememberTextFieldState()
+    val textFieldState = rememberSaveable(stateSaver = TextFieldState.Saver) {
+        mutableStateOf(TextFieldState())
+    }.value
 
     fun dismiss() {
         keyboardController?.hide()
         onDismiss()
     }
 
+    // Wait for the modal sheet's show animation to settle before focusing and
+    // opening the IME, otherwise the IME-driven anchor updates race with the
+    // sheet animation and leave the panel offset behind the keyboard.
     // Switching between the plain and secure fields recreates the focus target,
     // so restore focus and keep the IME visible on mode changes.
-    LaunchedEffect(option.isPassword) {
+    LaunchedEffect(option.isPassword, sheetSettled) {
+        if (!sheetSettled) return@LaunchedEffect
         focusRequester.requestFocus()
         withFrameNanos { }
         keyboardController?.show()
@@ -105,15 +113,10 @@ fun TestInputPanel(
         onDispose { keyboardController?.hide() }
     }
 
-    BackHandler {
-        dismiss()
-    }
-
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
-        tonalElevation = 4.dp,
     ) {
         Column(
             modifier = Modifier
@@ -125,7 +128,7 @@ fun TestInputPanel(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_sym_keyboard_24),
+                    painter = painterResource(R.drawable.ic_sym_input_24),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp),
