@@ -51,7 +51,6 @@ fun DeveloperScreen(modifier: Modifier = Modifier) {
                     icon = R.drawable.ic_sym_delete_sweep_24,
                     onClick = { dialog = DeveloperDialog.ClearLogs },
                 )
-
             }
         }
     }

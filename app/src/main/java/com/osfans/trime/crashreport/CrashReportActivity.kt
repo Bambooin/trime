@@ -176,14 +176,13 @@ private fun CrashReportScreen(
 
     BackHandler(onBack = onBack)
 
-    fun buildMarkdown(): String =
-        buildCrashMarkdown(
-            appName = appName,
-            comment = comment,
-            deviceInfo = deviceInfo,
-            logcat = CrashReport.truncate(logLines.joinToString("\n")),
-            stackTrace = stackTrace,
-        )
+    fun buildMarkdown(): String = buildCrashMarkdown(
+        appName = appName,
+        comment = comment,
+        deviceInfo = deviceInfo,
+        logcat = CrashReport.truncate(logLines.joinToString("\n")),
+        stackTrace = stackTrace,
+    )
 
     fun copyReport() {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager

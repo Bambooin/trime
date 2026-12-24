@@ -65,7 +65,6 @@ class EventStateMachine<State : Any, Event : EventStateMachine.TransitionEvent<S
     ) {
         externalBooleanStates[key] = value
     }
-
 }
 
 // DSL
