@@ -14,5 +14,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
         <item name="android:colorAccent" >@color/colorAccent</item>
     </style>
 
-    <style name="Theme.DialogTheme" parent="@android:style/Theme.DeviceDefault.Dialog" />
+    <style name="Theme.DialogTheme" parent="@android:style/Theme.Material.Dialog">
+        <item name="android:colorPrimary">@color/colorPrimary</item>
+        <item name="android:colorAccent">@color/colorAccent</item>
+    </style>
 </resources>
